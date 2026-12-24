@@ -3,6 +3,7 @@
 """
 
 from .models import Lesson, LessonChangeRequest, LessonReschedule
+from .services import group_has_held_lessons
 from .types import LessonChangeRequestStatus, LessonStatus
 
 __all__ = [
@@ -11,4 +12,5 @@ __all__ = [
     "LessonChangeRequestStatus",
     "LessonReschedule",
     "LessonStatus",
+    "group_has_held_lessons",
 ]

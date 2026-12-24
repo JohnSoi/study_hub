@@ -60,6 +60,15 @@ def _cleanup_test_data() -> None:
             )
             await connection.execute("DELETE FROM leads WHERE email LIKE $1", TEST_USER_EMAIL_PATTERN)
             await connection.execute(
+                "DELETE FROM subscription_ledger WHERE subscription_id IN "
+                "(SELECT id FROM subscriptions WHERE student_id IN (SELECT id FROM users WHERE email LIKE $1))",
+                TEST_USER_EMAIL_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM subscriptions WHERE student_id IN (SELECT id FROM users WHERE email LIKE $1)",
+                TEST_USER_EMAIL_PATTERN,
+            )
+            await connection.execute(
                 "DELETE FROM courses WHERE slug LIKE $1",
                 TEST_COURSE_SLUG_PATTERN,
             )

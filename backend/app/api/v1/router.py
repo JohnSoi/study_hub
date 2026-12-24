@@ -5,6 +5,7 @@
 from fastapi import APIRouter
 
 from app.modules.catalog import catalog_router
+from app.modules.groups import groups_router
 from app.modules.identity import auth_router
 from app.modules.organization import organization_router
 from app.modules.public import public_router
@@ -16,4 +17,5 @@ router.include_router(meta_router)
 router.include_router(auth_router)
 router.include_router(organization_router)
 router.include_router(catalog_router)
+router.include_router(groups_router)
 router.include_router(public_router)

@@ -620,6 +620,30 @@ async def create_plan_version(
     return CoursePlanVersionResponse.model_validate(version)
 
 
+async def get_latest_plan_version_number(session: AsyncSession, course_id: UUID) -> int | None:
+    """
+    Возвращает номер последней опубликованной версии плана курса.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        course_id: UUID курса.
+
+    Returns:
+        int | None: Номер последней версии или `None`, если версий ещё нет.
+
+    Notes:
+        Используется при переводе группы в статус `active` для фиксации `plan_version`.
+
+    Examples:
+        >>> version = await get_latest_plan_version_number(session, course_id)
+    """
+    statement: Any = select(func.max(CoursePlanVersion.version)).where(CoursePlanVersion.course_id == course_id)
+    result: Any = await session.execute(statement)
+    value: int | None = result.scalar_one_or_none()
+
+    return int(value) if value is not None else None
+
+
 async def list_subscription_plans(
     session: AsyncSession,
     actor: User,
@@ -1109,6 +1133,7 @@ __all__ = [
     "get_course_or_404",
     "get_course_plan_items",
     "get_course_translations",
+    "get_latest_plan_version_number",
     "get_plan_item_or_404",
     "get_public_course_by_id",
     "get_public_course_by_slug",
