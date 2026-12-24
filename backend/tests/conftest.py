@@ -58,6 +58,12 @@ def _cleanup_test_data() -> None:
                 "(SELECT id::text FROM branches WHERE name LIKE $1)",
                 TEST_BRANCH_NAME_PATTERN,
             )
+            await connection.execute(
+                "DELETE FROM outbox_events WHERE payload->>'group_id' IN "
+                "(SELECT id::text FROM groups WHERE branch_id IN "
+                "(SELECT id FROM branches WHERE name LIKE $1))",
+                TEST_BRANCH_NAME_PATTERN,
+            )
             await connection.execute("DELETE FROM leads WHERE email LIKE $1", TEST_USER_EMAIL_PATTERN)
             await connection.execute(
                 "DELETE FROM subscription_ledger WHERE subscription_id IN "

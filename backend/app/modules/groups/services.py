@@ -803,6 +803,10 @@ async def prepare_group_activation(session: AsyncSession, group: Group) -> None:
     version_number: int | None = await get_latest_plan_version_number(session, group.course_id)
     group.plan_version = version_number if version_number is not None else 1
 
+    from app.modules.schedule import ensure_group_lessons_generated
+
+    await ensure_group_lessons_generated(session, group)
+
 
 async def ensure_group_can_be_cancelled(session: AsyncSession, group: Group, current: GroupStatus) -> None:
     """

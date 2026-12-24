@@ -739,7 +739,7 @@ Retention аудита определяется retention Loki (по умолч�
 | Преподаватели | `GET/PATCH /teachers/{id}/profile` (редактирует сам), `POST /teachers/{id}/profile/publish` и `/unpublish` (завуч, админ, директор), `GET /teachers/{id}/rates`, `POST /teachers/{id}/rates` |
 | Группы | `GET/POST /groups`, `GET/PATCH /groups/{id}`, `POST /groups/{id}/status`, `POST/DELETE /groups/{id}/teachers`, `PUT /groups/{id}/academic-head`, `PUT /groups/{id}/schedule-slots`, `PATCH /groups/{id}/rate-coefficient` |
 | Зачисление | `GET/POST /groups/{id}/students`, `POST /groups/{id}/students/{student_id}/transfer`, `POST /groups/{id}/students/{student_id}/drop` |
-| Расписание | `GET /calendar`, `GET /calendar/feed/{token}.ics`, `POST /calendar/feed-token`, `GET /groups/{id}/lessons`, `POST /groups/{id}/lessons` (генерация), `PATCH /lessons/{id}`, `POST /lessons/{id}/reschedule`, `POST /lessons/{id}/cancel-by-school`, `POST /lessons/{id}/held`, `PUT /lessons/{id}/meeting-link`, `GET /lessons/{id}/reschedules` |
+| Расписание | `GET /calendar`, `GET /calendar/feed/{token}.ics`, `POST /calendar/feed-token`, `DELETE /calendar/feed-token`, `GET /groups/{id}/lessons`, `POST /groups/{id}/lessons` (генерация), `PATCH /lessons/{id}`, `POST /lessons/{id}/reschedule`, `POST /lessons/{id}/cancel-by-school`, `POST /lessons/{id}/held`, `PUT /lessons/{id}/meeting-link`, `GET /lessons/{id}/reschedules` |
 | Запросы | `POST /lessons/{id}/change-requests` (студент), `POST /change-requests/{id}/decide` (завуч) |
 | Отработки | `GET /makeups/available-slots?attendance_id=`, `POST /makeups`, `POST /makeups/{id}/cancel`, `GET /makeups` (очередь завуча) |
 | Посещаемость | `GET /lessons/{id}/attendance`, `PUT /lessons/{id}/attendance` (bulk, `Idempotency-Key`), `POST /attendance/{id}/correct` |
@@ -917,6 +917,7 @@ LEAD_RETENTION_DAYS=365
 DEFAULT_MEETING_LINK_LEAD_MINUTES=30
 CALENDAR_TOKEN_TTL_DAYS=365
 BRANCH_CLOSURE_CHECK_INTERVAL_SECONDS=60
+MEETING_LINK_CHECK_INTERVAL_SECONDS=60
 
 # Уведомления
 FCM_CREDENTIALS_PATH=                # путь к JSON сервисного аккаунта Firebase

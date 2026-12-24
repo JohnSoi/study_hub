@@ -5,6 +5,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import OutboxEvent
@@ -49,4 +50,48 @@ async def add_outbox_event(
     return event
 
 
-__all__ = ["add_outbox_event"]
+async def has_outbox_event(
+    session: AsyncSession,
+    *,
+    event_type: str,
+    payload_key: str,
+    payload_value: str,
+) -> bool:
+    """
+    Проверяет наличие outbox-события по типу и значению поля payload.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        event_type: Тип события.
+        payload_key: Имя ключа в JSONB payload.
+        payload_value: Ожидаемое строковое значение.
+
+    Returns:
+        bool: `True`, если такое событие уже записано.
+
+    Notes:
+        Используется для предотвращения дублирования уведомлений
+        (например, `lesson.meeting_link_missing`).
+
+    Examples:
+        >>> exists = await has_outbox_event(
+        ...     session,
+        ...     event_type="lesson.meeting_link_missing",
+        ...     payload_key="lesson_id",
+        ...     payload_value=str(lesson.id),
+        ... )
+    """
+    statement: Any = (
+        select(OutboxEvent.id)
+        .where(
+            OutboxEvent.event_type == event_type,
+            OutboxEvent.payload[payload_key].astext == payload_value,
+        )
+        .limit(1)
+    )
+    result: Any = await session.execute(statement)
+
+    return result.scalar_one_or_none() is not None
+
+
+__all__ = ["add_outbox_event", "has_outbox_event"]
