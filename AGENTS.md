@@ -170,7 +170,9 @@
 
 ### Особенности локального окружения (Windows)
 - Из-за политики выполнения PowerShell скрипт `npm.ps1` заблокирован — для команд npm использовать `npm.cmd` (например, `npm.cmd install`, `npm.cmd run build`, `npm.cmd run typecheck`).
-- Python 3.13 установлен глобально; зависимости бэкенда ставить в `backend/.venv` (`.\.venv\Scripts\python.exe -m pip install -e ".[dev]"`).
+- Глобально доступен Python 3.14; лаунчер `py -0p` показывает Python 3.12, но соответствующий `python.exe` отсутствует, поэтому локальный `backend/.venv` создаётся на Python 3.14 (контейнер бэкенда — на `python:3.12-slim`). Зависимости бэкенда ставить в `backend/.venv` (`.\.venv\Scripts\python.exe -m pip install -e ".[dev]"`).
+- Flutter SDK в текущем окружении не установлен; мобильный скелет создан вручную в `mobile/` (`pubspec.yaml`, `analysis_options.yaml`, `lib/main.dart`, `test/widget_test.dart`). Платформенные каталоги (`android/`, `ios/`) добавляются командой `flutter create .` в `mobile/` при наличии SDK; `flutter analyze`/`flutter test` нужно прогнать после установки Flutter.
+- При запуске `docker compose up` возможен конфликт портов `8080`, `15432`, `16379` с соседним проектом Shortify (его контейнеры используют те же порты); перед проверкой StudyHub контейнеры Shortify нужно остановить.
 - Для запуска Docker требуется предварительно запустить Docker Desktop; проверить готовность: `docker version`.
 - В `docker-compose.yml` backend монтируется из `./backend` с `--reload` (dev-режим).
 - Для локального запуска интеграционных тестов на хосте PostgreSQL и Redis из dev-`docker-compose.yml` проброшены на `127.0.0.1:15432` и `127.0.0.1:16379` (не на стандартные порты, чтобы не конфликтовать с локальными службами). `tests/conftest.py` подставляет эти адреса через `os.environ.setdefault` до импорта `app`.
@@ -184,7 +186,9 @@
 - В `docker-compose.monitoring.yml` bind-монтирование `/:/host:ro,rslave` для `node_exporter` падает на Docker Desktop (`not a shared or slave mount`) — использовать `/:/host:ro` (совместимо и с Linux-хостом).
 - При `promtail` relabel для Docker-логов использовать container labels (`__meta_docker_container_label_com_docker_compose_project`/`..._service`), а не `__meta_docker_compose_*` (их нет в Docker SD).
 - Sentry на фронтенде (`@sentry/vue`) инициализируется только при непустом `VITE_SENTRY_DSN` (DSN передаётся build-arg'ом Dockerfile) с отключённым сбором PII; без DSN код tree-shaken.
-- В dev-режиме Vite проксирует `/api`, `/health`, `/mcp`, `/docs`, `/redoc`, `/openapi.json` на backend (`127.0.0.1:8000`); Nginx в dev проксирует те же системные пути на `backend:8000`, остальное — на `frontend:80` (статика SPA).
+- В dev-режиме Vite проксирует `/api`, `/health`, `/mcp`, `/docs`, `/redoc`, `/openapi.json` на backend (`127.0.0.1:8000`); Nginx в dev проксирует те же системные пути на `backend:8000`, остальное — на `frontend:8080` (статика SPA).
+- В dev-стеке и edge Nginx, и frontend-nginx запускаются на `nginxinc/nginx-unprivileged:1.27-alpine` (non-root) и слушают порт `8080`; наружу опубликован `8080:8080`. `nginx/nginx.conf` — server-блок для `/etc/nginx/conf.d/default.conf`. `location = /metrics` возвращает `404`.
+- В `backend/.dockerignore` и `frontend/.dockerignore` исключены `.venv`, `node_modules`, кэши и `dist`, чтобы контекст сборки Docker оставался компактным.
 
 ---
 
@@ -199,6 +203,16 @@
   - Отзыв публикуется только после модерации (`status = approved`); флаг публикации не обходит модерацию.
   - Студент с записью в группе преподавателя может оценить его (1–5) и оставить комментарий. Одна актуальная оценка на пару «студент — преподаватель». Преподаватель видит только агрегаты без имён, завуч, директор и админ видят автора. Публичный рейтинг показывается только при `TEACHER_RATING_MIN_COUNT` оценках (по умолчанию 5). Текст комментария публикуется только после модерации; числовая оценка учитывается сразу.
   - Сотрудник может работать в нескольких филиалах (`staff_branch_access`, флаг `is_remote`); доступ админа ко всем филиалам — флагом `has_all_branches`.
+
+- **2026-12-24 — Этап 0: инфраструктурный скелет:**
+  - Создан бэкенд: `backend/pyproject.toml` (ruff/mypy/pytest/radon), `app/main.py` (lifespan с закрытием пула PostgreSQL и Redis), `app/core/` (`config.py` с полным набором настроек §24, `consts.py`, `database.py`, `redis.py`, `storage.py`), `app/api/v1/` (`health.py`, `schemas.py`, `types.py`, `router.py`), асинхронный `alembic/env.py` и `alembic.ini`.
+  - `GET /health` проверяет PostgreSQL (`SELECT 1`), Redis (`PING`) и запись пробного файла в `UPLOAD_DIR`; ответ плоский: `{"status":"ok","db":"ok","redis":"ok","storage":"ok"}`, при сбое любого компонента — HTTP `503` с тем же набором полей. Тест — `tests/test_health.py` против PostgreSQL `127.0.0.1:15432` и Redis `127.0.0.1:16379`.
+  - Создан фронтенд: Vue 3 + TypeScript + Vite 6 + Tailwind CSS v4 + Pinia + vue-i18n (RU/EN) + axios-инстанс `src/api/client.ts`, тёмная тема через class-стратегию Tailwind; сборка без предупреждений о размере чанка.
+  - Создан мобильный Flutter-скелет (`mobile/`) вручную, так как Flutter SDK в окружении отсутствует; `flutter analyze`/`flutter test` не запускались.
+  - `docker-compose.yml`: `db` (PostgreSQL 16, порт `15432`), `redis` (Redis 7, порт `16379`), `backend`, `frontend`, `nginx` (unprivileged, наружу `8080:8080`), bind-том `./data/uploads`; healthcheck'и у всех сервисов; dev-бэкенд монтируется с `--reload`.
+  - Добавлены `.env.example` (все переменные §24, dev-заглушки секретов), обновлён `.gitignore`, `README.md` и `AGENTS.md`.
+  - Проверено: `ruff format/check`, `mypy app tests`, `radon cc app -s -n C` (пусто), `pytest` (1 passed), `alembic upgrade head`, `npm run typecheck`, `npm run build`, `docker compose up -d --build`; `GET http://localhost:8080/health` → `200` с `db=redis=storage=ok`; фронтенд открывается на `:8080`.
+  - Исторические записи журнала ниже относятся к ранней v1-спецификации; актуальная схема БД и план этапов (0–21) — в `spec.md` v2.
 
 - **2026-12-24 — Формирование проекта StudyHub и перенос правил:**
   - Создан отдельный репозиторий `D:\Project\studyhub` для **StudyHub** — self-hosted LMS для обеспечения учебной деятельности.
@@ -215,8 +229,8 @@
 ## 3. Текущее состояние проекта
 
 - **Готово:**
-  - `spec.md` — техническая спецификация и поэтапный план (Этапы 0–18).
+  - Этап 0 — инфраструктурный скелет: FastAPI (`/health` с проверкой PostgreSQL, Redis и файлового хранилища), настройки §24, асинхронный Alembic, Vue 3 + TypeScript + Tailwind CSS v4 скелет с RU/EN, `mobile/` Flutter-скелет, `docker-compose.yml` (db, redis, backend, frontend, nginx, `./data/uploads`), `nginx/nginx.conf`, `.env.example`, `README.md`, `AGENTS.md`.
+  - `spec.md` — техническая спецификация v2 и поэтапный план (Этапы 0–21).
   - `AGENTS.md` — правила проекта, проверенные технические нюансы и журнал решений.
-  - `README.md` — краткое описание проекта и статус.
-  - Инициализирован отдельный git-репозиторий `D:\Project\studyhub`.
-- **Следующий шаг:** Этап 0 из `spec.md` — инициализация инфраструктурного скелета (FastAPI + Vue 3 + PostgreSQL + Redis + Nginx + Docker Compose, `/health`, Alembic, базовые проверки качества).
+  - `README.md` — описание проекта, статус и инструкции запуска.
+- **Следующий шаг:** Этап 1 из `spec.md` — модели всех таблиц §18, миграции Alembic (по одной таблице), ядро безопасности (`core/security.py`), единый формат ошибок, валидация slug/URL/файлов.

@@ -1,0 +1,9 @@
+{
+  "app": {
+    "title": "StudyHub",
+    "tagline": "Learning platform for educational centers and schools"
+  },
+  "common": {
+    "switchLanguage": "Switch language"
+  }
+}

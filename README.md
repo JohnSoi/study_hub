@@ -1,30 +1,73 @@
 # StudyHub
 
-**StudyHub** — self-hosted платформа управления обучением (LMS) для обеспечения учебной деятельности: курсы и материалы, задания и сдачи с проверкой, расписание и посещаемость, онлайн-тесты, связи «родитель/куратор — студент», аналитика, API-ключи и MCP-интеграция.
+**StudyHub** — self-hosted LMS для учебных центров и школ с филиалами: публичный сайт, курсы и строгие планы, группы и зачисление, расписание и переносы, посещаемость и отработки, материалы, задания и тесты, абонементы и счета, ставки и лиды, отзывы и оценки преподавателей, уведомления, аналитика, API-ключи и MCP.
 
 ## Статус
 
-Проект находится **на этапе спецификации**: подготовлены правила разработки и техническая спецификация, код приложения ещё не создан.
+Проект в разработке по этапам `spec.md` §25. **Этап 0 (инфраструктурный скелет) завершён.**
 
-- [`spec.md`](spec.md) — источник правды: архитектура, схема БД, безопасность, контракт API, MCP-сервер, переменные окружения, поэтапный план (Этапы 0–18), чек-лист приёмки и наблюдаемость.
+- [`spec.md`](spec.md) — источник правды: архитектура, роли и доступ, доменные модули, модель данных, контракт API, безопасность, наблюдаемость, конфигурация и поэтапный план (Этапы 0–21).
 - [`AGENTS.md`](AGENTS.md) — обязательные правила кода, стиля, архитектуры и процесса для ИИ-агентов и разработчиков, а также журнал принятых решений.
 
-## Планируемый стек
+## Стек
 
-- **Бэкенд:** Python 3.12+, FastAPI, SQLAlchemy 2.0 (async), PostgreSQL 16, Alembic, Redis 7, Pydantic v2, Argon2id, PyJWT, MCP SDK
-- **Фронтенд:** Vue 3, TypeScript, Vite, Tailwind CSS v4, Pinia, Vue Router, vue-i18n (RU/EN), axios, Chart.js
-- **Инфраструктура:** Docker Compose, Nginx (TLS в продакшене), локальное файловое хранилище `/data/uploads`
-- **Наблюдаемость:** JSON-логи, Prometheus, Grafana, Loki, Tempo, Alertmanager; опционально Sentry/GlitchTip и OpenTelemetry
+- **Бэкенд:** Python 3.12+, FastAPI, SQLAlchemy 2.0 (async), PostgreSQL 16, Alembic, Redis 7, Pydantic v2, `pydantic-settings`
+- **Фронтенд:** Vue 3, TypeScript, Vite 6, Tailwind CSS v4, Pinia, Vue Router, vue-i18n (RU/EN), axios
+- **Мобильное приложение:** Flutter/Dart 3 (`mobile/`)
+- **Инфраструктура:** Docker Compose, Nginx, локальное файловое хранилище `./data/uploads`
+- **Мониторинг (следующие этапы):** JSON-логи, Prometheus, Grafana, Loki, Tempo, Alertmanager; опционально Sentry/GlitchTip и OpenTelemetry
 
 ## Роли
 
-| Роль | Возможности |
-|---|---|
-| Студент | Публичный каталог, запись на публичные курсы, материалы, сдача работ, прохождение тестов, личная успеваемость |
-| Преподаватель | Управление своими курсами, модулями, материалами, заданиями, проверка сдач, расписание, тесты, отчёты по курсам |
-| Администратор | Управление пользователями и всеми курсами, обзорная аналитика |
-| Родитель / куратор | После подтверждения связи — расписание, оценки, посещаемость и успеваемость подопечных |
+`admin`, `director`, `academic_head` (завуч), `teacher`, `manager`, `student`, `parent` — полная матрица прав в `spec.md` §3.
+
+## Быстрый старт
+
+1. Для локальной разработки `.env` не обязателен (Compose использует dev-значения по умолчанию); при необходимости скопировать `.env.example` в `.env` и заменить dev-значения секретов.
+2. Поднять стек:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Проверить:
+   - `GET http://localhost:8080/health` → `200`, `{"status":"ok","db":"ok","redis":"ok","storage":"ok"}`
+   - фронтенд — `http://localhost:8080/`
+   - документация API — `http://localhost:8080/docs`
+
+### Локальные проверки бэкенда
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev]"
+.venv/Scripts/python -m ruff format .
+.venv/Scripts/python -m ruff check .
+.venv/Scripts/python -m mypy app tests
+.venv/Scripts/python -m radon cc app -s -n C
+.venv/Scripts/python -m pytest
+```
+
+Тесты обращаются к PostgreSQL на `127.0.0.1:15432` и Redis на `127.0.0.1:16379`, проброшенным из dev-`docker-compose.yml` (`docker compose up -d db redis`).
+
+### Локальные проверки фронтенда
+
+```bash
+cd frontend
+npm.cmd install
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+### Мобильное приложение
+
+```bash
+cd mobile
+flutter pub get
+flutter analyze
+flutter test
+```
 
 ## Следующий шаг
 
-Начать с **Этапа 0** из `spec.md`: инфраструктурный скелет (FastAPI + Vue 3 + PostgreSQL + Redis + Nginx + Docker Compose, `GET /health`, Alembic, базовые проверки качества).
+**Этап 1** из `spec.md`: доменные ORM-модели всех таблиц §18, миграции Alembic (по одной таблице), ядро безопасности (`core/security.py`), единый формат ошибок, валидация slug/URL/файлов.
