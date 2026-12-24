@@ -1,120 +1,108 @@
-# StudyHub — Техническая спецификация и поэтапный план разработки
+# StudyHub — Техническая спецификация (v2)
 
-> **Назначение:** Единый источник правды для ИИ-агентов и разработчиков, создающих **StudyHub** — self-hosted LMS для обеспечения учебной деятельности на **FastAPI**, **PostgreSQL**, **Redis**, **Vue 3 (TypeScript)** со встроенным **MCP-сервером**.
+> **Назначение:** единый источник правды для разработчиков и ИИ-агентов, создающих **StudyHub** — self-hosted LMS для учебных центров и школ с филиалами: курсы и программы, группы, расписание и переносы, отработки, посещаемость, абонементы и счета, ставки преподавателей и менеджеров, отзывы и оценки, публичный сайт и мобильное приложение.
 >
-> Обязательные правила кода и процесса — в `AGENTS.md`. Выполняйте этапы строго последовательно. Не пропускайте проверку критериев готовности (DoD) в конце каждого этапа.
+> Правила кода и процесса — в `AGENTS.md`. Этапы выполняются строго последовательно; переход к следующему — только после выполнения критериев готовности (DoD).
+>
+> Статус документа: **v2, утверждён по итогам обсуждения**. Допущения, которые ещё не подтверждены заказчиком, помечены в §27.
+
+---
+
+## 0. Глоссарий
+
+| Термин | Значение |
+|---|---|
+| **Филиал** | Физический центр в городе или онлайн-площадка (`is_online`). Имеет часовой пояс и валюту. |
+| **Курс** | Программа обучения в каталоге (например, «Английский B1»). Глобален, не привязан к филиалу. |
+| **План курса** | Упорядоченный список тем (`course_plan_items`). Группа проходит его строго по порядку. |
+| **Группа** | Экземпляр курса в филиале: преподаватели, студенты, даты, шаблон расписания, коэффициент ставки. |
+| **Занятие** | Конкретная встреча группы по теме плана в конкретное время. |
+| **Перенос** | Изменение времени **одного** занятия. Остальные занятия группы не двигаются. |
+| **Отработка** | Занятие, на которое студент сам записывается вместо пропущенного. Не списывает абонемент. |
+| **Абонемент** | Пакет занятий (количество занятий) по курсу для студента. |
+| **Лид** | Заявка с сайта или от менеджера до зачисления. |
+| **Сотрудник** | Пользователь с ролью `admin`, `director`, `academic_head`, `teacher` или `manager`. |
 
 ---
 
 ## 1. Обзор продукта
 
-**StudyHub** — self-hosted платформа управления обучением (LMS), готовая к продакшену: курсы и учебные материалы, задания и сдачи с проверкой, расписание занятий и посещаемость, онлайн-тесты с автопроверкой, связи «родитель/куратор — студент», аналитика и отчёты, роли с разграничением доступа, API-ключи со scopes, интеграция с ИИ-агентами через **MCP**, двуязычный интерфейс (**RU / EN**) и контур наблюдаемости.
+### 1.1 Цели
 
-### 1.1 Роли и матрица доступа
+- Единая система для управления учебным центром с несколькими городами и онлайн-площадками.
+- Строгое соблюдение учебного плана: группа не пропускает тем, перенос не ломает программу.
+- Прозрачные финансы: абонементы, счета, долги, начисления преподавателям и менеджерам.
+- Публичный сайт для привлечения студентов (курсы, преподаватели, ближайшие наборы, отзывы) и мобильное приложение для студентов, родителей и преподавателей.
+- Разграничение данных по ролям и филиалам: каждый видит только то, что ему нужно.
 
-| Возможность | Гость | Студент | Преподаватель | Администратор | Родитель / куратор |
-|---|---|---|---|---|---|
-| Просмотр публичного каталога курсов | Да | Да | Да | Да | Да |
-| Регистрация (только роль `student`) | Да (10/мин/IP) | — | — | — | — |
-| Просмотр материалов своих курсов | Нет | Только зачисленные курсы | Свои и со-преподаваемые курсы | Все курсы | Нет |
-| Создание и изменение курсов, модулей, материалов | Нет | Нет | Свои курсы | Все курсы | Нет |
-| Создание и изменение заданий, проверка сдач | Нет | Нет | Свои курсы | Все курсы | Нет |
-| Сдача работ | Нет | Задания зачисленных курсов | Нет | Нет | Нет |
-| Расписание и посещаемость | Нет | Свои занятия | Свои курсы | Все занятия | Занятия подопечных |
-| Тесты: создание и вопросы | Нет | Нет | Свои курсы | Все курсы | Нет |
-| Тесты: прохождение | Нет | Опубликованные тесты зачисленных курсов | Нет | Нет | Нет |
-| Связи «родитель/куратор — студент» | Нет | Подтверждение запросов | Нет | Управление всеми | Запрос и отзыв связей |
-| Аналитика и отчёты | Нет | Личная успеваемость | Отчёты своих курсов | Все отчёты | Успеваемость подопечных |
-| Управление пользователями | Нет | Нет | Нет | Да | Нет |
-| API-ключи (только JWT) | Нет | Свои | Свои | Свои | Свои |
-| Доступ через API-ключ / MCP | Нет | По scopes и роли | По scopes и роли | По scopes и роли | По scopes и роли |
+### 1.2 Входит в первую версию
 
-> **Строгая политика публичных эндпоинтов:** регистрация `POST /api/v1/auth/register` принимает только `email`, `password`, `full_name` (`extra="forbid"`); попытка передать `role` или иные поля отклоняется с `422`. Публичный каталог отдаёт только опубликованные курсы с `visibility="public"` и не раскрывает материалы, файлы и состав участников. Гость не имеет доступа к учебным материалам и персональным данным.
+Публичный сайт; web-кабинет (Vue 3); мобильное приложение (Flutter, iOS и Android); управление филиалами, сотрудниками и доступом; курсы с планом; группы, зачисление и переводы; занятия, переносы, отработки, посещаемость; календарь; материалы, задания и тесты; абонементы, счета, платежи, долги; ставки преподавателей, лиды и менеджерские комиссии; отзывы о курсах и оценки преподавателей с модерацией; уведомления (push, email, Telegram); аналитика и отчёты; API-ключи и MCP-сервер.
 
-### 1.2 Ключевые возможности
+### 1.3 Не входит в первую версию
 
-1. **Роли и RBAC:** `student`, `teacher`, `admin`, `parent`; права проверяются по роли, владению/членству в курсе и активным связям «родитель/куратор — студент».
-2. **Курсы и публичный каталог:** курс имеет владельца-преподавателя, статус (`draft`, `published`, `archived`), видимость (`public`, `private`), уникальный slug; опубликованные публичные курсы доступны в каталоге с поиском, пагинацией и кэшированием в Redis.
-3. **Участники курса:** преподаватели и студенты; студент может самостоятельно записаться на опубликованный публичный курс, приватные курсы — только через преподавателя/администратора.
-4. **Модули и материалы:** упорядоченные модули курса; материалы типов `text`, `link`, `file` с загрузкой файлов (whitelist MIME-типов, лимит размера, безопасное хранение и выдача только участникам курса).
-5. **Задания и сдачи:** задания со сроком (`due_at`), максимальным баллом и флагом поздней сдачи; студент сдаёт работу (текст и/или файл) с возможностью повторной сдачи; преподаватель выставляет оценку и комментарий.
-6. **Расписание и посещаемость:** занятия курса (офлайн/онлайн, время начала и окончания, аудитория или ссылка); преподаватель отмечает посещаемость (`present`, `absent`, `late`, `excused`), роли видят занятия по своим правам.
-7. **Тесты и квизы:** конструктор тестов из вопросов трёх типов (`single_choice`, `multiple_choice`, `short_text`), лимит времени, ограничение попыток, окно доступности, автопроверка и расчёт проходного балла; правильные ответы не раскрываются студентам.
-8. **Связи «родитель/куратор — студент»:** родитель/куратор создаёт заявку по email студента, студент подтверждает её; активная связь даёт доступ к расписанию, оценкам, посещаемости и аналитике подопечного, но не к материалам и файлам.
-9. **Аналитика и отчёты:** отчёт по курсу (успеваемость, сдача заданий, посещаемость, результаты тестов, разбивка по студентам), отчёт по студенту и обзор для администратора; период, часовой пояс и ограничение диапазона до 366 дней.
-10. **API-ключи и MCP:** ключи с префиксом `shub_`, SHA-256-хэшем, scopes, сроком действия и отзывом; встроенный Streamable HTTP MCP-сервер `/mcp` с инструментами для работы с курсами, материалами, заданиями, сдачами, расписанием, тестами и аналитикой.
-11. **Мультиязычность (i18n):** полный перевод интерфейса на русский (`ru`) и английский (`en`), светлая и тёмная темы, адаптивная вёрстка.
-12. **Наблюдаемость:** JSON-логи с `request_id`, метрики Prometheus (внутренний `/metrics`), опциональные Sentry/GlitchTip и OpenTelemetry → Tempo, структурированный аудит-лог без секретов и персональных данных.
+Видеоконференции внутри системы (используются внешние ссылки), онлайн-эквайринг и приём оплаты картой, электронный документооборот с ЭЦП, чат и форум, прокторинг, экспорт в бухгалтерские системы (закладывается интерфейсом, но не реализуется), офлайн-режим мобильного приложения с записью данных (только кэш просмотра).
 
-### 1.3 Границы первой версии
+### 1.4 Клиенты
 
-В первую версию **не входят:** видеоконференции и потоковое видео, платежи и биллинг, email/push-уведомления и рассылки, SSO/LDAP, мобильные приложения, прокторинг и проверка на плагиат, экспорт документов, чат и форум. Автоматизация резервного копирования описывается как эксплуатационная задача (мониторинг может отслеживать метрику бэкапа).
+| Клиент | Технология | Кто пользуется |
+|---|---|---|
+| Публичный сайт | Vue 3 (те же SPA-маршруты, публичные страницы) | Посетители, потенциальные студенты |
+| Web-кабинет | Vue 3 + TypeScript | Все роли |
+| Мобильное приложение | Flutter (iOS, Android) | Студенты, родители, преподаватели |
+| API | REST `/api/v1`, OpenAPI | Интеграции, мобильный и web-клиент |
+| MCP | Streamable HTTP `/mcp` | ИИ-агенты с API-ключом |
 
 ---
 
-## 2. Архитектура и стек технологий
+## 2. Архитектура
 
-### 2.1 Архитектура системы
+### 2.1 Модульный монолит
 
-```text
-                     ┌─────────────────────────────────────┐
-   Браузер / API     │        Nginx (Reverse Proxy)        │
-   / MCP-клиент      │  • HTTPS / TLS (prod)               │
-   ────────────────► │  • X-Forwarded-For / X-Real-IP      │
-                     │  • X-Request-ID → backend           │
-                     │  • /metrics → 404 снаружи           │
-                     └───┬──────────────────────┬──────────┘
-                         │ SPA-маршруты          │ /api/*, /mcp, /docs,
-                         │ (статика Vue)         │ /health, /openapi.json
-                         ▼                       ▼
-                ┌──────────────────┐   ┌─────────────────────────────┐
-                │ Vue 3 Frontend   │   │ FastAPI Backend             │
-                │ Vite + TS +      │   │ • REST API (/api/v1/*)      │
-                │ Tailwind CSS     │   │ • MCP-сервер (/mcp)         │
-                └──────────────────┘   └──────┬───────┬───────┬──────┘
-                                              │       │       │
-                                    ┌─────────▼──┐ ┌──▼─────┐ ┌▼──────────────┐
-                                    │ PostgreSQL │ │ Redis7 │ │ File storage  │
-                                    │ 16         │ │ кэш,   │ │ /data/uploads │
-                                    │ SQLAlchemy │ │ лимиты,│ │ (Docker volume)│
-                                    │ + Alembic  │ │ refresh│ │               │
-                                    └────────────┘ └────────┘ └───────────────┘
-```
+Один бэкенд и одна PostgreSQL на старте. Код разбит на доменные модули с явными границами; модули общаются через сервисные интерфейсы и доменные события, а не через прямые запросы в чужие таблицы. Выделение модуля в отдельный сервис возможно без переписывания остальных.
 
-### 2.2 Бэкенд-стек
+| Модуль | Ответственность |
+|---|---|
+| `identity` | Пользователи, аутентификация, устройства, сессии, API-ключи |
+| `organization` | Филиалы, сотрудники, доступ по филиалам, закрытие филиалов |
+| `catalog` | Курсы, планы, каталог, профили преподавателей, публичность |
+| `groups` | Группы, ответственные, зачисление, переводы |
+| `schedule` | Шаблоны расписания, занятия, переносы, онлайн-ссылки, календарь |
+| `attendance` | Посещаемость, отработки |
+| `learning` | Материалы, модули, задания, сдачи, тесты и попытки |
+| `billing` | Абонементы, счета, платежи, журнал списаний, долги |
+| `compensation` | Ставки преподавателей, менеджерские правила, начисления, выплатные периоды |
+| `crm` | Лиды, воронка, назначение менеджеров |
+| `feedback` | Отзывы о курсах, оценки преподавателей, модерация |
+| `notifications` | Outbox, шаблоны, каналы (push, email, Telegram), предпочтения |
+| `analytics` | Отчёты и агрегаты по курсам, студентам, филиалам |
+| `audit` | Аудит-события |
+| `public` | Публичные эндпоинты (только чтение опубликованного и приём заявок) |
 
-- **Среда выполнения:** Python 3.12+
-- **Веб-фреймворк:** FastAPI + Uvicorn (с поддержкой `proxy-headers`)
-- **ORM и БД:** SQLAlchemy 2.0 (async) + `asyncpg` + PostgreSQL 16
-- **Миграции:** Alembic (асинхронный шаблон)
-- **Кэш, лимиты и сессии:** `redis[hiredis]` (Redis 7)
-- **Валидация и конфиг:** Pydantic v2 + `pydantic-settings`
-- **Безопасность:** `pwdlib[argon2]` (Argon2id), `PyJWT` (access/refresh JWT)
-- **Загрузка файлов:** `python-multipart` + локальное файловое хранилище в каталоге `UPLOAD_DIR`
-- **MCP:** официальный Python SDK `mcp` (`MCPServer` в `mcp` 2.x, ранее `FastMCP`; Streamable HTTP)
-- **Наблюдаемость:** JSON-логи (`logging` + `JsonLogFormatter`), `prometheus-client` (`/metrics`), `sentry-sdk` (опционально), OpenTelemetry SDK + OTLP HTTP exporter и инструментирование FastAPI/SQLAlchemy/Redis/HTTPX
-- **Тесты и качество кода:** `pytest`, `pytest-asyncio`, `httpx`, `ruff`, `mypy`, `radon`
+### 2.2 Правила зависимостей
 
-### 2.3 Фронтенд-стек
+- Модуль не импортирует внутренние модели другого модуля; допускаются только публичные сервисы и DTO из его `__init__.py`.
+- `public` и `analytics` только читают данные через сервисы других модулей.
+- Доменные события (`lesson.rescheduled`, `group.started`, `payment.received`, `review.approved`, `branch.closing_blocked` и т. д.) публикуются через **transactional outbox**: событие записывается в той же транзакции, что и изменение, и доставляется воркером. Так модули слабо связаны и мобильные push, email и Telegram не блокируют запросы.
+- Деньги хранятся в **минорных единицах** (`BIGINT`, копейки/тиыны), валюта — на филиале. Вычисления с плавающей точкой запрещены.
+- Время хранится в UTC (`TIMESTAMPTZ`). Локальное время группы считается по часовому поясу филиала через `zoneinfo`; при переходе на летнее/зимнее время шаблон расписания пересчитывается корректно.
 
-- **Фреймворк:** Vue 3 (Composition API, `<script setup lang="ts">`)
-- **Сборка:** Vite 6 + TypeScript 5
-- **Стили:** Tailwind CSS v4 (адаптивный дизайн, тёмная и светлая темы)
-- **Состояние и роутинг:** Pinia + Vue Router 4
-- **Локализация:** `vue-i18n` (RU / EN, язык из браузера или `ru` по умолчанию)
-- **Графики:** `chart.js` + `vue-chartjs`
-- **Иконки:** `@lucide/vue`
-- **HTTP-клиент:** `axios` с типизированным инстансом и single-flight обновлением JWT при `401`
+### 2.3 Расширяемость
 
-### 2.4 Инфраструктура и CI
+- **Feature-флаги по филиалам** (`branch_features`): включение функций (например, онлайн-оплата, Telegram) для отдельного филиала без релиза.
+- **Переводы данных:** названия курсов, тем и описаний хранятся в таблице переводов (`*_translations`) для `ru` и `en` и любого будущего языка; интерфейсные строки — в `vue-i18n` и в Flutter-локализации.
+- **Версионирование API:** `/api/v1`. Breaking changes — только через `/api/v2`; мобильные клиенты фиксируют версию API и поддерживают минимальную версию приложения (`GET /api/v1/meta` возвращает `min_app_version`).
+- **Плагины уведомлений:** новый канал добавляется реализацией интерфейса `NotificationChannel` без изменения доменных модулей.
 
-- **Контейнеры:** Docker Compose (`docker-compose.yml` — разработка, `docker-compose.prod.yml` — продакшен, `docker-compose.monitoring.yml` — мониторинг)
-- **CI:** GitHub Actions (`.github/workflows/ci.yml`) — линтинг, проверка типов, тесты бэкенда, сборка фронтенда, сборка образов и валидация compose-файлов
-- **Nginx:** единая точка входа; dev — HTTP `:8080`, prod — HTTPS `:443` + ACME/редирект с `:80`
+### 2.4 Стек
 
----
+- **Бэкенд:** Python 3.12+, FastAPI, Uvicorn (`proxy-headers`), SQLAlchemy 2.0 (async), asyncpg, PostgreSQL 16, Alembic, Redis 7 (`redis[hiredis]`), Pydantic v2, `pydantic-settings`, `pwdlib[argon2]`, PyJWT, `segno`, `user-agents`, `geoip2`, `mcp` (MCPServer, Streamable HTTP), `prometheus-client`, `sentry-sdk` (опционально), OpenTelemetry (опционально), `firebase-admin` (FCM), `aiosmtplib` (email), `aiogram` или прямой Bot API (Telegram), `icalendar`.
+- **Web:** Vue 3 (Composition API, `<script setup lang="ts">`), Vite 6, TypeScript 5, Tailwind CSS v4, Pinia, Vue Router 4, `vue-i18n`, `axios`, `chart.js` + `vue-chartjs`, `@lucide/vue`, `@sentry/vue` (опционально).
+- **Mobile:** Flutter (Dart 3), `dio` (HTTP с интерцепторами), `flutter_secure_storage` (refresh-токен и device-id), `firebase_messaging` + `flutter_local_notifications`, `riverpod` или `bloc` (управление состоянием), `go_router`, `intl` + ARB-локализация (RU/EN), Dart-клиент, сгенерированный из OpenAPI (`openapi-generator`, dart-dio).
+- **Инфраструктура:** Docker Compose (`docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.monitoring.yml`), Nginx (dev — HTTP `:8080`, prod — HTTPS `:443`), volume для файлов `/data/uploads`.
+- **CI:** GitHub Actions — ruff, mypy, radon, pytest (Postgres 16, Redis 7), npm typecheck/build, `flutter analyze`/`flutter test`, сборка Docker-образов, валидация compose.
 
-## 3. Структура репозитория
+### 2.5 Структура репозитория
 
 ```text
 StudyHub/
@@ -127,778 +115,778 @@ StudyHub/
 ├── docker-compose.prod.yml
 ├── docker-compose.monitoring.yml
 ├── .github/workflows/ci.yml
-├── nginx/
-│   ├── nginx.conf                 # Dev reverse proxy
-│   ├── nginx.prod.conf            # Prod HTTPS/TLS
-│   ├── acme/                      # Webroot для ACME-челленджей
-│   └── certs/                     # Сертификаты (не коммитятся)
-├── monitoring/
-│   ├── prometheus/                # prometheus.yml, alerts.yml
-│   ├── alertmanager/              # Маршрутизация и webhook-шаблон
-│   ├── loki/
-│   ├── tempo/
-│   ├── promtail/
-│   ├── blackbox/
-│   └── grafana/                   # Provisioning и JSON-дашборды
-├── data/
-│   └── uploads/                   # Локальное файловое хранилище (volume, .gitkeep)
+├── nginx/                         # nginx.conf (dev), nginx.prod.conf, acme/, certs/
+├── monitoring/                    # prometheus, alertmanager, loki, promtail, tempo, blackbox, grafana
+├── data/uploads/                  # файловое хранилище (volume)
 ├── backend/
-│   ├── Dockerfile
-│   ├── pyproject.toml
-│   ├── alembic.ini
-│   ├── alembic/
-│   │   ├── env.py
-│   │   └── versions/              # 0001…0014 — по одной миграции на таблицу
+│   ├── pyproject.toml, Dockerfile, alembic.ini
+│   ├── alembic/versions/          # по одной миграции на таблицу, см. §19
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py                # Фабрика FastAPI, lifespan, роутеры, MCP
-│   │   ├── cli.py                 # bootstrap-команды (create_admin)
-│   │   ├── core/
-│   │   │   ├── __init__.py
-│   │   │   ├── audit.py
-│   │   │   ├── config.py
-│   │   │   ├── consts.py
-│   │   │   ├── database.py
-│   │   │   ├── exceptions.py
-│   │   │   ├── files.py           # Безопасное файловое хранилище
-│   │   │   ├── logging.py
-│   │   │   ├── metrics.py
-│   │   │   ├── middleware.py
-│   │   │   ├── rate_limit.py
-│   │   │   ├── redis.py
-│   │   │   ├── reserved.py        # Slug, URL, пароль, файлы, лимиты
-│   │   │   ├── schemas.py
-│   │   │   ├── security.py
-│   │   │   ├── sentry.py
-│   │   │   ├── tracing.py
-│   │   │   ├── types.py
-│   │   │   └── utils.py
-│   │   ├── models/
-│   │   │   ├── __init__.py
-│   │   │   ├── base.py
-│   │   │   ├── user.py
-│   │   │   ├── api_key.py
-│   │   │   ├── course.py
-│   │   │   ├── course_member.py
-│   │   │   ├── course_module.py
-│   │   │   ├── material.py
-│   │   │   ├── assignment.py
-│   │   │   ├── submission.py
-│   │   │   ├── schedule_lesson.py
-│   │   │   ├── attendance.py
-│   │   │   ├── quiz.py
-│   │   │   ├── quiz_question.py
-│   │   │   ├── quiz_attempt.py
-│   │   │   └── guardian_link.py
-│   │   ├── schemas/
-│   │   │   ├── __init__.py
-│   │   │   ├── analytics.py
-│   │   │   ├── api_key.py
-│   │   │   ├── assignment.py
-│   │   │   ├── auth.py
-│   │   │   ├── common.py
-│   │   │   ├── course.py
-│   │   │   ├── guardian.py
-│   │   │   ├── material.py
-│   │   │   ├── quiz.py
-│   │   │   ├── schedule.py
-│   │   │   ├── submission.py
-│   │   │   ├── user.py
-│   │   │   └── utils.py
-│   │   ├── services/
-│   │   │   ├── __init__.py
-│   │   │   ├── analytics_service.py
-│   │   │   ├── api_key_service.py
-│   │   │   ├── assignment_service.py
-│   │   │   ├── auth_service.py
-│   │   │   ├── consts.py
-│   │   │   ├── course_service.py
-│   │   │   ├── guardian_service.py
-│   │   │   ├── material_service.py
-│   │   │   ├── quiz_service.py
-│   │   │   ├── schedule_service.py
-│   │   │   ├── types.py
-│   │   │   ├── user_service.py
-│   │   │   └── utils.py
+│   │   ├── main.py, cli.py
+│   │   ├── core/                  # config, database, redis, security, rate_limit, files, logging,
+│   │   │                          # metrics, middleware, audit, sentry, tracing, exceptions, utils
+│   │   ├── modules/
+│   │   │   ├── identity/          # models.py, schemas.py, services.py, api.py, utils.py, consts.py
+│   │   │   ├── organization/
+│   │   │   ├── catalog/
+│   │   │   ├── groups/
+│   │   │   ├── schedule/
+│   │   │   ├── attendance/
+│   │   │   ├── learning/
+│   │   │   ├── billing/
+│   │   │   ├── compensation/
+│   │   │   ├── crm/
+│   │   │   ├── feedback/
+│   │   │   ├── notifications/     # outbox.py, channels/ (push.py, email.py, telegram.py)
+│   │   │   ├── analytics/
+│   │   │   ├── calendar/
+│   │   │   └── public/
 │   │   ├── api/
-│   │   │   ├── __init__.py
-│   │   │   ├── deps.py            # JWT, роли, API-ключи, scopes, лимиты
-│   │   │   ├── metrics.py         # Внутренний GET /metrics
-│   │   │   ├── utils.py
-│   │   │   └── v1/
-│   │   │       ├── __init__.py
-│   │   │       ├── router.py
-│   │   │       ├── auth.py
-│   │   │       ├── users.py       # /admin/users
-│   │   │       ├── public_courses.py
-│   │   │       ├── courses.py
-│   │   │       ├── materials.py
-│   │   │       ├── assignments.py
-│   │   │       ├── schedule.py
-│   │   │       ├── quizzes.py
-│   │   │       ├── guardian_links.py
-│   │   │       ├── analytics.py
-│   │   │       ├── api_keys.py
-│   │   │       └── health.py
-│   │   └── mcp/
-│   │       ├── __init__.py
-│   │       ├── auth.py
-│   │       ├── consts.py
-│   │       ├── metrics.py
-│   │       ├── server.py
-│   │       └── utils.py
+│   │   │   ├── deps.py            # JWT, роли, филиалы, API-ключи, scopes, лимиты
+│   │   │   └── v1/                # роутеры модулей, сборка в router.py
+│   │   └── mcp/                   # auth.py, server.py, metrics.py, utils.py
 │   └── tests/
-│       ├── conftest.py
-│       ├── test_config.py
-│       ├── test_proxy_headers.py
-│       ├── test_health.py
-│       ├── test_security.py
-│       ├── test_reserved.py
-│       ├── test_files.py
-│       ├── test_auth.py
-│       ├── test_rate_limit.py
-│       ├── test_users.py
-│       ├── test_courses.py
-│       ├── test_materials.py
-│       ├── test_assignments.py
-│       ├── test_schedule.py
-│       ├── test_quizzes.py
-│       ├── test_guardians.py
-│       ├── test_analytics.py
-│       ├── test_api_keys.py
-│       ├── test_mcp.py
-│       ├── test_observability.py
-│       └── test_audit.py
-└── frontend/
-    ├── Dockerfile
-    ├── package.json
-    ├── tsconfig.json
-    ├── vite.config.ts
-    ├── index.html
-    └── src/
-        ├── main.ts
-        ├── App.vue
-        ├── style.css
-        ├── consts.ts
-        ├── env.d.ts
-        ├── i18n/{index.ts,ru.json,en.json}
-        ├── api/{client.ts,auth.ts,courses.ts,materials.ts,assignments.ts,schedule.ts,quizzes.ts,guardians.ts,analytics.ts,apiKeys.ts,admin.ts}
-        ├── stores/{auth.ts,ui.ts,courses.ts,learning.ts,analytics.ts}
-        ├── router/index.ts
-        ├── types/api.ts
-        ├── utils/{errors.ts,format.ts,validation.ts,download.ts}
-        ├── components/
-        │   ├── layout/              # AppNavbar, AppFooter, LanguageSwitcher, ThemeToggle
-        │   ├── common/              # Button, Input, Select, Modal, Badge, Toast, EmptyState
-        │   ├── courses/             # CourseCard, CourseFormModal, ModuleList, MaterialItem, MaterialUpload
-        │   ├── assignments/         # AssignmentFormModal, SubmissionForm, GradingPanel
-        │   ├── schedule/            # LessonFormModal, ScheduleList, AttendancePanel
-        │   ├── quizzes/             # QuizFormModal, QuestionEditor, QuizAttemptView, QuizResult
-        │   ├── analytics/           # StatCard, LineChart, BreakdownList
-        │   ├── apiKeys/             # ApiKeyTable, CreateApiKeyModal, McpGuideCard
-        │   └── admin/               # UserTable, UserFormModal
-        └── views/
-            ├── HomeView.vue             # Лендинг + превью публичного каталога
-            ├── CatalogView.vue          # Публичный каталог (/courses)
-            ├── LoginView.vue
-            ├── RegisterView.vue
-            ├── DashboardView.vue        # Ролевой дашборд (/dashboard)
-            ├── CourseView.vue           # Курс: материалы, задания, расписание, тесты, участники
-            ├── AssignmentView.vue       # Задание: сдача / проверка
-            ├── ScheduleView.vue         # Расписание и посещаемость
-            ├── QuizView.vue             # Прохождение теста или управление тестом
-            ├── ChildrenView.vue         # Подопечные родителя/куратора
-            ├── AnalyticsView.vue        # Отчёты по курсу/студенту (/analytics)
-            ├── ApiKeysView.vue          # API-ключи и инструкция MCP
-            ├── AdminUsersView.vue       # Управление пользователями
-            ├── ForbiddenView.vue        # 403
-            └── NotFoundView.vue         # 404
+├── frontend/                      # Vue web (публичный сайт и кабинет)
+└── mobile/                        # Flutter-приложение
+    ├── lib/
+    │   ├── core/                  # api client, auth, storage, push, theme, l10n
+    │   └── features/              # schedule, courses, attendance, grades, billing, feedback, parent, teacher
+    └── test/
 ```
 
----
-
-## 4. Схема базы данных (PostgreSQL)
-
-Все первичные ключи — `UUID` (`uuid4`), все метки времени — `TIMESTAMPTZ` (UTC). Каждая таблица создаётся **отдельной миграцией Alembic** в порядке внешних ключей: `0001_create_users_table`, `0002_create_api_keys_table`, `0003_create_courses_table`, `0004_create_course_members_table`, `0005_create_course_modules_table`, `0006_create_materials_table`, `0007_create_assignments_table`, `0008_create_submissions_table`, `0009_create_schedule_lessons_table`, `0010_create_attendance_table`, `0011_create_quizzes_table`, `0012_create_quiz_questions_table`, `0013_create_quiz_attempts_table`, `0014_create_guardian_links_table`.
-
-Для `CheckConstraint` в миграциях передаётся короткое имя (`role_valid`, `member_role_valid`, …): naming convention `ck_%(table_name)s_%(constraint_name)s` добавит префикс сама.
-
-### 4.0 Филиалы, публичность и закрытие филиалов
-
-Новые таблицы, которые добавляются в список миграций (нумерация пересобирается при переходе к Этапу 1):
-
-**`branches`** — филиал (физический центр или онлайн-площадка).
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `name` | `VARCHAR(200)` | NOT NULL | |
-| `city` | `VARCHAR(100)` | NULLABLE | Для онлайн-площадки может быть пустым |
-| `address` | `VARCHAR(255)` | NULLABLE | |
-| `timezone` | `VARCHAR(64)` | NOT NULL | IANA, например `Asia/Yekaterinburg` |
-| `currency` | `CHAR(3)` | NOT NULL | ISO 4217 |
-| `is_online` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Онлайн-площадка |
-| `is_public` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Показывать ли филиал на сайте |
-| `closes_at` | `TIMESTAMPTZ` | NULLABLE | Дата и время закрытия (UTC); `NULL` — филиал работает |
-| `created_at` / `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**`staff_branch_access`** — доступ сотрудника к филиалу.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `user_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL | Сотрудник (`admin`, `director`, `academic_head`, `teacher`, `manager`) |
-| `branch_id` | `UUID` | FK → `branches.id` ON DELETE RESTRICT, NOT NULL | |
-| `access_level` | `VARCHAR(16)` | NOT NULL | `'view' \| 'manage'` |
-| `is_remote` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Удалённый сотрудник (выделяется в карточке и списке) |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Ограничения:** UNIQUE `(user_id, branch_id)`. Сотрудник в нескольких филиалах — несколько строк. Флаг «работает в нескольких филиалах» вычисляется, а не хранится. Доступ админа ко всем филиалам задаётся отдельным флагом на пользователе (`has_all_branches`), чтобы новые филиалы автоматически попадали в доступ.
-
-**Закрытие филиала:**
-- Филиал закрыт, если `closes_at <= now()`. Закрытый филиал не показывается в публичном каталоге и не выбирается при создании групп, назначении преподавателей, зачислении и переводе студентов.
-- Закрытие с датой в будущем разрешено. Проверка «нет активных групп и преподавателей» выполняется **и при установке `closes_at`, и в момент его наступления**. Если в момент закрытия остались активные ресурсы, закрытие не применяется, а админ и директор получают уведомление.
-- Установка `closes_at` при наличии активных ресурсов отклоняется с `409` и кодом `branch_has_active_resources`; в `details` перечисляются группы и преподаватели.
-- Активными считаются: группы в статусе `recruiting` или `active`; преподаватели с активным назначением (`group_teachers`) в группах этого филиала.
-- Закрытие не удаляет данные: история групп, занятий, оплат и посещаемости сохраняется, филиал только перестаёт принимать новые операции.
-
-**Публичность филиала:** в каталоге только при `is_public = true` и `closes_at IS NULL OR closes_at > now()`.
-
-**Публичность курсов и групп (дополнение к §4.3):**
-- `courses.is_public BOOLEAN NOT NULL DEFAULT false` — курс попадает в каталог только при `status = 'published'` и `is_public = true`.
-- Группа попадает в раздел «Ближайшие наборы» только при `status = 'recruiting'`, дате старта в будущем, `is_public = true`, публичном курсе и публичном открытом филиале.
-
-**Публичность преподавателей:**
-- Профиль преподавателя (`teacher_profiles`: `user_id`, `display_name`, `bio`, `photo_key`, `is_public`, `published_by`, `published_at`) публикуют **только** завуч, админ или директор. Сам преподаватель редактирует свой профиль, но не публикует его.
-- Публичный API отдаёт только `display_name`, фото, `bio` и публичные курсы преподавателя. Ставка, контакты, нагрузка и история групп в публичных ответах не появляются никогда.
-- Профиль преподавателя, работающего только в закрытых филиалах, в каталоге не показывается.
-
-**Публичность отзывов (модерация обязательна):**
-- `reviews`: `id`, `course_id`, `author_user_id` (NULLABLE), `author_name`, `rating` (1–5), `text`, `status` (`pending` / `approved` / `rejected`), `is_public`, `moderated_by`, `moderated_at`, `created_at`.
-- На сайте отзыв только при `status = 'approved'` **и** `is_public = true`. Флаг `is_public` выставляется вместе с одобрением модератором (менеджер или админ) и не выставляется в обход модерации.
-- Оставлять отзыв может только студент с записью на курс (`course_members`); без записи отзыв отклоняется.
-- Каждый переход статуса пишется в аудит (`review.moderated`).
-
-**Оценка и отзыв о преподавателе (`teacher_ratings`):**
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `teacher_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | Оцениваемый преподаватель |
-| `student_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | Автор оценки (студент) |
-| `rating` | `SMALLINT` | NOT NULL | CHECK `BETWEEN 1 AND 5` |
-| `comment` | `TEXT` | NULLABLE | Текст отзыва, `NULL` — только оценка |
-| `comment_status` | `VARCHAR(16)` | NULLABLE | `'pending' \| 'approved' \| 'rejected'`; `NULL`, если текста нет |
-| `comment_is_public` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Текст виден на сайте |
-| `moderated_by` | `UUID` | FK → `users.id` ON DELETE SET NULL, NULLABLE | |
-| `moderated_at` | `TIMESTAMPTZ` | NULLABLE | |
-| `created_at` / `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Ограничения:** UNIQUE `(teacher_id, student_id)` — одна актуальная оценка на пару «студент — преподаватель», студент может её изменить. CHECK: `teacher_id <> student_id`.
-
-**Правила оценки:**
-- Оценить может только студент, у которого есть запись в группе этого преподавателя (`group_teachers` + `course_members`); факт записи подтверждается при сохранении. Студент, исключённый из группы, сохраняет уже выставленную оценку.
-- Оценка числовая (1–5) сохраняется сразу. Текстовый комментарий попадает на сайт только после модерации (`comment_status = 'approved'` и `comment_is_public = true`), как и отзывы о курсах.
-- Преподаватель видит только агрегаты: средняя оценка, количество оценок и одобренные комментарии **без имени автора**. Студент не видит оценок других студентов.
-- Завуч, директор и админ видят автора каждой оценки и комментария в пределах своих филиалов/групп.
-- Публичная средняя оценка и число оценок показываются только при количестве оценок не меньше `TEACHER_RATING_MIN_COUNT` (по умолчанию 5). До этого на сайте выводится «недостаточно оценок».
-- Родители не оценивают преподавателей (в первой версии).
-- Каждое изменение статуса комментария пишется в аудит (`teacher_rating.moderated`), сам текст и автор в аудит не попадают.
-
-**Публичность профиля преподавателя:** в публичном DTO добавляются `rating_avg` и `rating_count` (только при достижении минимума) и список `comment` одобренных комментариев без автора (`author_name` не выводится, только дата и оценка).
-
-### 4.1 `users`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `email` | `VARCHAR(255)` | UNIQUE, NOT NULL, INDEX | Хранится в нижнем регистре |
-| `password_hash` | `VARCHAR(255)` | NOT NULL | Argon2id |
-| `full_name` | `VARCHAR(200)` | NOT NULL | ФИО/имя |
-| `role` | `VARCHAR(16)` | NOT NULL | `'student' \| 'teacher' \| 'admin' \| 'parent'` |
-| `is_active` | `BOOLEAN` | NOT NULL, DEFAULT `true` | |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-### 4.2 `api_keys`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `owner_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `name` | `VARCHAR(100)` | NOT NULL | Человекочитаемое имя ключа |
-| `prefix` | `VARCHAR(16)` | NOT NULL, INDEX | Видимая часть `shub_a1b2c3…` |
-| `key_hash` | `VARCHAR(64)` | UNIQUE, NOT NULL | SHA-256 полного ключа |
-| `scopes` | `JSONB` | NOT NULL | Массив scopes (см. §5.2) |
-| `expires_at` | `TIMESTAMPTZ` | NULLABLE | `NULL` — бессрочный |
-| `last_used_at` | `TIMESTAMPTZ` | NULLABLE | Обновляется с троттлингом (не чаще раза в минуту) |
-| `is_revoked` | `BOOLEAN` | NOT NULL, DEFAULT `false` | |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-### 4.3 `courses`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `owner_id` | `UUID` | FK → `users.id` ON DELETE RESTRICT, NOT NULL, INDEX | Владелец-преподаватель |
-| `title` | `VARCHAR(200)` | NOT NULL | Название курса |
-| `slug` | `VARCHAR(80)` | NOT NULL | Уникален без учёта регистра (`lower(slug)`) |
-| `description` | `TEXT` | NULLABLE | Описание |
-| `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'draft'` | `'draft' \| 'published' \| 'archived'` |
-| `visibility` | `VARCHAR(16)` | NOT NULL, DEFAULT `'private'` | `'public' \| 'private'` |
-| `created_via` | `VARCHAR(16)` | NOT NULL, DEFAULT `'web'` | `'web' \| 'api_key' \| 'mcp'` |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Индексы:** уникальный функциональный `ix_courses_slug_lower` на `lower(slug)`, `ix_courses_owner_created` на `(owner_id, created_at DESC)`, `ix_courses_catalog` на `(status, visibility)`.
-
-### 4.4 `course_members`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `course_id` | `UUID` | FK → `courses.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `user_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `member_role` | `VARCHAR(16)` | NOT NULL | `'teacher' \| 'student'` |
-| `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'active'` | `'active' \| 'completed' \| 'removed'` |
-| `enrolled_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `completed_at` | `TIMESTAMPTZ` | NULLABLE | |
-
-**Ограничения:** UNIQUE `(course_id, user_id)`. При создании курса владелец автоматически добавляется в участники как `teacher` (`active`). Студентом курса может быть только пользователь с ролью `student`; преподавателем — `teacher` или `admin` (проверяется в сервисе).
-
-### 4.5 `course_modules`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `course_id` | `UUID` | FK → `courses.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `title` | `VARCHAR(200)` | NOT NULL | |
-| `description` | `TEXT` | NULLABLE | |
-| `position` | `INTEGER` | NOT NULL, DEFAULT `0` | Порядок в курсе |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Индексы:** `ix_course_modules_course_position` на `(course_id, position)`.
-
-### 4.6 `materials`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `course_id` | `UUID` | FK → `courses.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `module_id` | `UUID` | FK → `course_modules.id` ON DELETE SET NULL, NULLABLE, INDEX | |
-| `created_by` | `UUID` | FK → `users.id` ON DELETE RESTRICT, NOT NULL | |
-| `type` | `VARCHAR(16)` | NOT NULL | `'text' \| 'link' \| 'file'` |
-| `title` | `VARCHAR(200)` | NOT NULL | |
-| `content` | `TEXT` | NULLABLE | Текст для `type='text'` |
-| `url` | `VARCHAR(2048)` | NULLABLE | Только `http://`/`https://` для `type='link'` |
-| `file_key` | `VARCHAR(255)` | NULLABLE | Случайный ключ хранения файла |
-| `file_name` | `VARCHAR(255)` | NULLABLE | Очищенное исходное имя файла |
-| `mime_type` | `VARCHAR(127)` | NULLABLE | Whitelist MIME-типов |
-| `file_size` | `BIGINT` | NULLABLE | Размер в байтах |
-| `position` | `INTEGER` | NOT NULL, DEFAULT `0` | Порядок внутри курса/модуля |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Ограничения (CHECK):** для `text` обязателен `content`, `url`/`file_key` пусты; для `link` обязателен `url`; для `file` обязательны `file_key`, `file_name`, `mime_type`, `file_size`. **Индексы:** `ix_materials_course_position` на `(course_id, position)`, `ix_materials_module` на `(module_id)`.
-
-### 4.7 `assignments`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `course_id` | `UUID` | FK → `courses.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `module_id` | `UUID` | FK → `course_modules.id` ON DELETE SET NULL, NULLABLE | |
-| `created_by` | `UUID` | FK → `users.id` ON DELETE RESTRICT, NOT NULL | |
-| `title` | `VARCHAR(200)` | NOT NULL | |
-| `description` | `TEXT` | NULLABLE | Условие задания |
-| `due_at` | `TIMESTAMPTZ` | NULLABLE, INDEX | Срок сдачи (UTC) |
-| `max_score` | `INTEGER` | NOT NULL, DEFAULT `100` | CHECK `max_score > 0` |
-| `allow_late` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Разрешать сдачу после срока |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Индексы:** `ix_assignments_course_due` на `(course_id, due_at)`.
-
-### 4.8 `submissions`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `assignment_id` | `UUID` | FK → `assignments.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `student_id` | `UUID` | FK → `users.id` ON DELETE RESTRICT, NOT NULL, INDEX | |
-| `content` | `TEXT` | NULLABLE | Текстовый ответ |
-| `file_key` | `VARCHAR(255)` | NULLABLE | Ключ прикреплённого файла |
-| `file_name` | `VARCHAR(255)` | NULLABLE | |
-| `mime_type` | `VARCHAR(127)` | NULLABLE | |
-| `file_size` | `BIGINT` | NULLABLE | |
-| `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'submitted'` | `'submitted' \| 'graded'` |
-| `is_late` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Сдан после `due_at` |
-| `submitted_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | Обновляется при повторной сдаче |
-| `score` | `INTEGER` | NULLABLE | CHECK `score >= 0`; верхняя граница проверяется в сервисе по `max_score` |
-| `feedback` | `TEXT` | NULLABLE | Комментарий преподавателя |
-| `graded_by` | `UUID` | FK → `users.id` ON DELETE SET NULL, NULLABLE | |
-| `graded_at` | `TIMESTAMPTZ` | NULLABLE | |
-
-**Ограничения:** UNIQUE `(assignment_id, student_id)` (одна актуальная сдача на задание, повторная сдача перезаписывает её до оценивания или в пределах срока).
-
-### 4.9 `schedule_lessons`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `course_id` | `UUID` | FK → `courses.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `teacher_id` | `UUID` | FK → `users.id` ON DELETE SET NULL, NULLABLE | Преподаватель занятия |
-| `title` | `VARCHAR(200)` | NOT NULL | Тема занятия |
-| `description` | `TEXT` | NULLABLE | |
-| `starts_at` | `TIMESTAMPTZ` | NOT NULL, INDEX | Начало |
-| `ends_at` | `TIMESTAMPTZ` | NOT NULL | Окончание (`ends_at > starts_at`) |
-| `format` | `VARCHAR(16)` | NOT NULL | `'offline' \| 'online'` |
-| `location` | `VARCHAR(255)` | NULLABLE | Аудитория/адрес для `offline` |
-| `meeting_url` | `VARCHAR(2048)` | NULLABLE | Только `http://`/`https://` для `online` |
-| `created_by` | `UUID` | FK → `users.id` ON DELETE RESTRICT, NOT NULL | |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Индексы:** `ix_lessons_course_start` на `(course_id, starts_at)`, `ix_lessons_start` на `(starts_at)`.
-
-### 4.10 `attendance`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `lesson_id` | `UUID` | FK → `schedule_lessons.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `student_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `status` | `VARCHAR(16)` | NOT NULL | `'present' \| 'absent' \| 'late' \| 'excused'` |
-| `comment` | `VARCHAR(500)` | NULLABLE | |
-| `marked_by` | `UUID` | FK → `users.id` ON DELETE RESTRICT, NOT NULL | |
-| `marked_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-**Ограничения:** UNIQUE `(lesson_id, student_id)`.
-
-### 4.11 `quizzes`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `course_id` | `UUID` | FK → `courses.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `module_id` | `UUID` | FK → `course_modules.id` ON DELETE SET NULL, NULLABLE | |
-| `created_by` | `UUID` | FK → `users.id` ON DELETE RESTRICT, NOT NULL | |
-| `title` | `VARCHAR(200)` | NOT NULL | |
-| `description` | `TEXT` | NULLABLE | |
-| `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'draft'` | `'draft' \| 'published' \| 'archived'` |
-| `time_limit_minutes` | `INTEGER` | NULLABLE | CHECK `> 0`; `NULL` — без ограничения |
-| `max_attempts` | `INTEGER` | NOT NULL, DEFAULT `1` | CHECK `> 0` |
-| `passing_score` | `INTEGER` | NULLABLE | Проходной балл в процентах, CHECK `BETWEEN 0 AND 100` |
-| `shuffle_questions` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Перемешивать вопросы в выдаче студенту |
-| `available_from` | `TIMESTAMPTZ` | NULLABLE | Начало окна доступности |
-| `available_until` | `TIMESTAMPTZ` | NULLABLE | Конец окна доступности (`until > from`, если оба заданы) |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-### 4.12 `quiz_questions`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `quiz_id` | `UUID` | FK → `quizzes.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `type` | `VARCHAR(20)` | NOT NULL | `'single_choice' \| 'multiple_choice' \| 'short_text'` |
-| `prompt` | `TEXT` | NOT NULL | Текст вопроса |
-| `options` | `JSONB` | NOT NULL, DEFAULT `'[]'` | Массив строк для choice-типов; `[]` для `short_text` |
-| `correct_answer` | `JSONB` | NOT NULL | `single_choice` — индекс; `multiple_choice` — массив индексов; `short_text` — массив допустимых строк (сравнение без учёта регистра и крайних пробелов) |
-| `points` | `INTEGER` | NOT NULL, DEFAULT `1` | CHECK `> 0` |
-| `position` | `INTEGER` | NOT NULL, DEFAULT `0` | |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
-
-### 4.13 `quiz_attempts`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `quiz_id` | `UUID` | FK → `quizzes.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `student_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | |
-| `attempt_number` | `INTEGER` | NOT NULL | Номер попытки с 1 |
-| `status` | `VARCHAR(16)` | NOT NULL | `'in_progress' \| 'completed' \| 'expired'` |
-| `started_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `expires_at` | `TIMESTAMPTZ` | NULLABLE | `started_at + time_limit_minutes` |
-| `completed_at` | `TIMESTAMPTZ` | NULLABLE | |
-| `answers` | `JSONB` | NULLABLE | Ответы студента: `{question_id: answer}` |
-| `score` | `INTEGER` | NULLABLE | Набранные баллы |
-| `max_score` | `INTEGER` | NOT NULL | Сумма `points` вопросов на момент старта |
-| `passed` | `BOOLEAN` | NULLABLE | Результат по `passing_score` (или `NULL`, если порог не задан) |
-
-**Ограничения:** UNIQUE `(quiz_id, student_id, attempt_number)`. **Индексы:** `ix_quiz_attempts_quiz_student` на `(quiz_id, student_id, started_at DESC)`.
-
-### 4.14 `guardian_links`
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `id` | `UUID` | PK | |
-| `guardian_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | Пользователь с ролью `parent` |
-| `student_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | Пользователь с ролью `student` |
-| `relation` | `VARCHAR(16)` | NOT NULL | `'parent' \| 'curator'` |
-| `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'pending'` | `'pending' \| 'active' \| 'revoked'` |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | |
-| `confirmed_at` | `TIMESTAMPTZ` | NULLABLE | |
-| `revoked_at` | `TIMESTAMPTZ` | NULLABLE | |
-
-**Ограничения:** UNIQUE `(guardian_id, student_id)`. Повторный запрос после `revoked` переводит существующую запись в `pending` (без дублирования).
+Модули внутри `app/modules/` следуют правилам `AGENTS.md` (`consts.py`, `types.py`, `schemas.py`, `utils.py`, `__init__.py` с `__all__`). Pydantic-схемы не смешиваются с роутами и сервисами.
 
 ---
 
-## 5. Безопасность, аутентификация и Rate Limiting
+## 3. Роли, доступ и филиалы
 
-### 5.1 Детали аутентификации
+### 3.1 Роли
 
-- **Пароли:** Argon2id через `pwdlib[argon2]`. Минимальная длина — **15 символов** для аккаунта (однофакторная аутентификация, ориентир NIST SP 800-63B-4), максимум 128. Хэширование и проверка выполняются в ограниченном пуле потоков (`PASSWORD_HASH_MAX_WORKERS`, по умолчанию 4), чтобы не блокировать event loop.
-- **Защита от перебора логина:** для несуществующего email проверяется dummy Argon2id-хэш; неверные учётные данные и деактивированный аккаунт возвращают одинаковый публичный ответ `401` с сообщением `Неверный email или пароль` (внутренний аудит различает причины).
-- **JWT Access Token:** HS256, TTL **15 минут**, возвращается в JSON и хранится **только в памяти** фронтенда.
-- **JWT Refresh Token:** TTL **7 дней**, передаётся в `httpOnly`, `SameSite=Lax`, `Secure` (в продакшене) cookie с путём `/api/v1/auth`. Claims: `sub`, `type="refresh"`, `jti`, `fam` (идентификатор семейства), `iat`, `exp`.
-  - В Redis хранятся `refresh:{user_id}:{jti}` и `refresh:family:{user_id}:{fam}` (текущий `jti` семейства).
-  - Ротация: старый `jti` удаляется, новый токен остаётся в том же семействе.
-  - Повторное использование уже ротированного refresh-токена при существующем семействе считается reuse-атакой и отзывает всё семейство (текущий активный токен и сессию), не затрагивая другие независимые входы пользователя.
-  - `logout` удаляет `jti` и семейство из Redis и очищает cookie.
-  - Refresh-токены без claim `fam` (обратная совместимость) рассматриваются как отдельное семейство по `jti`.
-- **API-ключи:** формат `shub_<32 случайных urlsafe-символа>` (`API_KEY_PREFIX`, `API_KEY_RANDOM_PART_LENGTH` в `Settings`). В БД хранится только SHA-256-хэш; открытый ключ показывается один раз при создании. Передаются через `X-API-Key: shub_...` или `Authorization: Bearer shub_...`.
-- **Bootstrap администратора:** первый администратор создаётся CLI-командой `python -m app.cli create_admin --email ... --full-name ...` (пароль запрашивается интерактивно или передаётся `--password`), чтобы не открывать публичную регистрацию преподавателей и администраторов.
-
-### 5.2 Роли и области доступа (Scopes) API-ключей
-
-Роль пользователя ограничивает доступ всегда; API-ключ дополнительно ограничен своим набором scopes (пересечение прав роли и scopes). Недостаток scope или запрет по роли → `403 Forbidden`.
-
-| Scope | Назначение |
-|---|---|
-| `courses:read` | Просмотр доступных курсов, модулей, материалов и публичного каталога |
-| `courses:write` | Создание/изменение курсов, модулей, материалов (только `teacher`/`admin`) |
-| `members:read` | Просмотр участников доступных курсов |
-| `members:write` | Добавление/удаление участников курса (только `teacher`/`admin`) |
-| `assignments:read` | Просмотр заданий, своих сдач и (для преподавателя) сдач студентов |
-| `assignments:write` | Создание/изменение заданий (только `teacher`/`admin`) |
-| `submissions:submit` | Сдача работ (только `student`) |
-| `submissions:grade` | Проверка и оценивание работ (только `teacher`/`admin`) |
-| `schedule:read` | Просмотр расписания и посещаемости по своей роли |
-| `schedule:write` | Управление занятиями и отметками посещаемости (только `teacher`/`admin`) |
-| `quizzes:read` | Просмотр тестов (студентам — без правильных ответов и только опубликованных) |
-| `quizzes:write` | Создание/изменение тестов и вопросов (только `teacher`/`admin`) |
-| `quizzes:take` | Прохождение тестов (только `student`) |
-| `analytics:read` | Просмотр отчётов и аналитики по своей роли |
-| `guardians:read` | Просмотр связей «родитель/куратор — студент» |
-| `guardians:write` | Создание заявок, подтверждение и отзыв связей |
-
-### 5.3 Rate Limiting (Redis)
-
-| Сценарий | Шаблон ключа | Лимит по умолчанию |
+| Роль | Кто | Область данных |
 |---|---|---|
-| Публичный каталог курсов | `rl:public:{ip}` | 120 запросов / минуту |
-| Регистрация / вход / refresh / logout | `rl:auth:{ip}` | 10 запросов / минуту |
-| Запросы по API-ключу / MCP | `rl:apikey:{key_id}` | 120 запросов / минуту |
-| Создание API-ключа | `rl:apikey:create:{user_id}` | 10 запросов / минуту |
-| Загрузка файлов (материалы, сдачи) | `rl:upload:{user_id}` | 30 загрузок / час |
-| Старт попытки теста | `rl:quiz:start:{user_id}` | 20 попыток / час |
-| Создание заявки родителя/куратора | `rl:guardian:{user_id}` | 10 запросов / час |
+| `admin` | Администрация системы | Все филиалы; управление пользователями, настройками, ставками, мониторингом |
+| `director` | Директор филиала | Только свои филиалы; создаёт первых сотрудников филиала; видит финансы и отчёты филиала |
+| `academic_head` (завуч) | Учебная часть | Группы, за которые отвечает; переносы, отмены, онлайн-ссылки, отработки, публикация преподавателей |
+| `teacher` | Преподаватель | Свои группы и занятия; оценки и отметки посещаемости своих групп; свой профиль |
+| `manager` | Менеджер продаж | Лиды и отзывы на модерации своих филиалов; свои начисления |
+| `student` | Студент | Свои группы, расписание, оплаты, посещаемость, задания, тесты, отзывы |
+| `parent` | Родитель / куратор | Данные подопечных после подтверждения связи; оплаты и счета подопечных |
 
-Лимитер реализуется атомарным Lua-скриптом (INCR + EXPIRE + TIME). Все ответы с ограничением содержат `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; при `429` — дополнительно `Retry-After`. Заголовки добавляются и к успешным ответам, и к доменным ошибкам.
+У пользователя одна основная роль (`users.role`). Совмещение ролей выражается дополнительными назначениями (например, преподаватель, который одновременно завуч в группе, — это `teacher` с назначением `academic_head` на конкретной группе).
 
-### 5.4 Валидация, роли и владение
+### 3.2 Модель доступа
 
-- **Пароль:** 15–128 символов. **`full_name`:** 1–200 символов после `strip()`. **Email:** нормализуется в нижний регистр, валидируется регулярным выражением.
-- **Slug курса:** `^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$` (3–64 символа), только нижний регистр; при отсутствии генерируется из `title` (латинизация кириллицы) с добавлением числового суффикса при коллизии. Регистронезависимая уникальность.
-- **Зарезервированные slug (регистронезависимо):** `api`, `mcp`, `docs`, `redoc`, `openapi.json`, `health`, `ready`, `login`, `register`, `logout`, `dashboard`, `courses`, `catalog`, `materials`, `assignments`, `submissions`, `schedule`, `quizzes`, `analytics`, `children`, `keys`, `settings`, `admin`, `users`, `p`, `expired`, `404`, `403`, `assets`, `static`, `favicon.ico`, `robots.txt`, `sitemap.xml`, `metrics`, `uploads`.
-- **URL (ссылочные материалы, `meeting_url`):** только схемы `http://` и `https://`, длина ≤ 2048, без пробелов и управляющих символов, корректный порт, запрет самоссылок на хост `BASE_URL`.
-- **Разграничение доступа:** недостаток роли/scope → `403`; чужая или недоступная сущность → `404` (не раскрываем существование); родитель/куратор получает данные подопечного только при `status='active'` в `guardian_links`; студент видит только зачисленные курсы (`course_members.status != 'removed'`), преподаватель — курсы, где он владелец или участник с `member_role='teacher'`; администратор — все.
-- **Строгие схемы:** публичная регистрация и публичные формы используют `ConfigDict(extra="forbid")`.
-- **Сырые IP-адреса** никогда не сохраняются в PostgreSQL; для аудита/антиабуза допускается только солёный SHA-256-хэш (`IP_HASH_SALT`).
-- **Единый формат ошибок:** `{"error": {"code": "...", "message": "...", "details": {...}}}`.
-- **Продакшен-валидация секретов:** при `ENVIRONMENT=production` приложение не стартует, если `JWT_SECRET_KEY` короче 32 символов, `IP_HASH_SALT` короче 32, пароль PostgreSQL в `DATABASE_URL`/`POSTGRES_PASSWORD` пустой/короче 16 символов, `GRAFANA_ADMIN_PASSWORD` (если мониторинг используется) короче 16, либо значения содержат заглушки `change-me`, `secret`, `password` и т. п. Сообщения ошибок не содержат самих секретов.
-- **Доверие к proxy:** Uvicorn принимает `X-Forwarded-For` только от IP Nginx (`FORWARDED_ALLOW_IPS`), Nginx и backend находятся в отдельной Docker-сети `edge` со статическими адресами.
+Доступ состоит из трёх уровней:
 
-### 5.5 Загрузка файлов
+1. **Филиалы.** `staff_branch_access(user_id, branch_id, access_level, is_remote)`, где `access_level` — `view` или `manage`. Флаг `users.has_all_branches` даёт доступ ко всем текущим и будущим филиалам (только у `admin`).
+2. **Ответственность за группы.** `group_teachers` (преподаватели группы, один из них `is_primary`) и `groups.academic_head_id` (завуч группы). Завуч и преподаватель видят и меняют только свои группы в пределах `manage`-доступа к филиалу.
+3. **Данные студента и родителя.** Студент видит только себя; родитель — подопечных с `guardian_links.status = 'active'`.
 
-- Whitelist MIME-типов (константы в `app/core/consts.py`): PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, Markdown, CSV, JPEG, PNG, WEBP, GIF, ZIP. Исполняемые файлы, скрипты, HTML и SVG запрещены.
-- Проверка расширения по белому списку и соответствия MIME; размер ограничен `MATERIAL_MAX_FILE_SIZE_MB` / `SUBMISSION_MAX_FILE_SIZE_MB` (по умолчанию 20 МБ), при превышении — `413`/`422` с кодом `file_too_large`.
-- Ключ хранения — случайный UUID + разрешённое расширение; файлы лежат в `UPLOAD_DIR` в подкаталогах `materials/` и `submissions/`. Доступ к файлам — только через авторизованные эндпоинты скачивания с проверкой членства/владельца; публичной статики для загрузок нет. Заголовки отдачи: `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
-- Имя файла очищается (`basename`, удаление управляющих символов, ограничение длины). Защита от path traversal обеспечивается генерацией ключа и проверкой принадлежности пути каталогу хранилища. При удалении материала/сдачи/курса файл удаляется best-effort.
+Единая функция `resolve_visible_branches(user)` возвращает список филиалов, которые пользователь видит, и список тех, где он может изменять данные. Все списки и поиски фильтруются через неё.
 
-### 5.6 Структура ключей Redis
+### 3.3 Матрица прав
 
-- `refresh:{user_id}:{jti}` → `"1"` (TTL 7 дней)
-- `refresh:family:{user_id}:{fam}` → текущий `jti` семейства (TTL 7 дней)
-- `catalog:public:version` → целочисленная версия кэша каталога
-- `catalog:public:{version}:{query_hash}` → JSON страницы публичного каталога (TTL `CATALOG_CACHE_TTL_SECONDS`)
-- `rl:...` → счётчик лимита с `EXPIRE`
+Обозначения: **Да** — полный доступ в своей области; **Чт** — только чтение; **—** — нет доступа; **Св** — только собственные данные; **Пд** — подопечные с активной связью.
 
----
+| Возможность | admin | director | academic_head | teacher | manager | student | parent |
+|---|---|---|---|---|---|---|---|
+| Филиалы: создание, изменение, закрытие | Да | В своих (кроме создания) | — | — | — | — | — |
+| Сотрудники: создание | Да | В своём филиале | — | — | — | — | — |
+| Сотрудники: доступ к филиалам | Да | В своём филиале | — | — | — | — | — |
+| Курсы и планы: создание, изменение | Да | Да (в своих филиалах) | Да (свои курсы) | Чт | Чт | — | — |
+| Публичность курса | Да | Да | Да | — | — | — | — |
+| Группы: создание, статус | Да | Да | Свои | — | — | — | — |
+| Зачисление и перевод студента | Да | Да | Свои группы | — | Лиды → зачисление | — | — |
+| Перенос занятия, отмена занятия школой | Да | Да | Свои группы | Чт (своих) | — | Запрос | — |
+| Онлайн-ссылка на занятие | Да | Да | Свои группы | Своих групп (публикация) | — | Чт | Чт (Пд) |
+| Отработка (выбор слота) | — | — | Да (от имени студента) | — | — | Св | Пд |
+| Посещаемость: отметки | Да | Да | Свои группы | Свои группы | — | — | — |
+| Посещаемость: чтение | Да | Да | Свои группы | Свои группы | — | Св | Пд |
+| Материалы, задания, тесты: создание | Да | Да | Свои курсы | Свои группы | — | — | — |
+| Сдача заданий, прохождение тестов | — | — | — | — | — | Св | — |
+| Оценивание заданий | Да | Да | Свои группы | Свои группы | — | — | — |
+| Абонементы, счета, платежи: создание | Да | Да | — | — | — | — | — |
+| Абонементы, счета: чтение | Да | Да | — | — | Свои лиды | Св | Пд |
+| Долги: отчёт | Да | Да | — | — | — | — | — |
+| Ставки преподавателей | Да | Чт (филиал) | — | Св | — | — | — |
+| Начисления менеджеров | Да | Чт (филиал) | — | — | Св | — | — |
+| Лиды: создание, назначение | Да | Да | — | — | Назначенные | — | — |
+| Отзывы о курсах: модерация | Да | Да | — | — | Да | — | — |
+| Оценки преподавателей: видят автора | Да | Да | Да (своих групп) | Нет (только агрегаты) | — | — | — |
+| Календарь | Филиалы | Филиалы | Свои группы | Свои занятия | — | Свои | Подопечные |
+| Пользователи: управление | Да | В филиале (без `admin`) | — | — | — | — | — |
+| API-ключи | Св | Св | Св | Св | Св | Св | Св |
 
-## 6. Контракт API
+Роль `admin` не может быть выдана через публичную регистрацию. Права, не перечисленные в матрице, запрещены по умолчанию.
 
-Префикс API — `/api/v1`. Формат дат — ISO 8601 UTC. Пагинация: `{"items": [...], "total": N, "page": 1, "page_size": 20, "pages": M}`. Параметры `page` (≥ 1), `page_size` (1..100).
+### 3.4 Коды ответов при отказе
 
-Если не указано иное, эндпоинты принимают **JWT** или **API-ключ** (с проверкой scope и роли). Эндпоинты `/api/v1/api-keys*` и `/api/v1/admin/users*` доступны только по JWT.
+- Нет права на действие (роль или scope) → **`403`**.
+- Сущность не существует или не входит в видимую область (чужой филиал, чужая группа, чужой студент) → **`404`**. Существование чужих данных не раскрывается.
+- Закрытый филиал, нарушение правил закрытия или состояния сущности → **`409`** с кодом ошибки (`branch_closed`, `branch_has_active_resources`, `group_not_active`, `plan_order_violation` и т. д.).
 
-### 6.1 Проверка состояния
+### 3.5 Студент и родитель
 
-- `GET /health` → `{"status": "ok", "db": "ok", "redis": "ok", "storage": "ok"}`; при ошибке БД/Redis/недоступности каталога загрузок — `503` с соответствующими полями. Проверки вынесены в отдельные функции, чтобы тесты могли их подменять.
-
-### 6.2 Аутентификация (`/api/v1/auth`)
-
-- `POST /api/v1/auth/register` — `{email, password, full_name}` (`extra="forbid"`, роль всегда `student`) → `201` `{access_token, token_type, user}` + refresh cookie.
-- `POST /api/v1/auth/login` — `{email, password}` → `200` `{access_token, token_type, user}` + refresh cookie.
-- `POST /api/v1/auth/refresh` — по refresh cookie → `200` `{access_token, token_type}` + ротация cookie.
-- `POST /api/v1/auth/logout` — отзыв refresh-сессии и очистка cookie → `204`.
-- `GET /api/v1/auth/me` — JWT → `200` `UserResponse` `{id, email, full_name, role, is_active, created_at}`.
-- `PATCH /api/v1/auth/me` — JWT → изменение `full_name` и/или пароля (`current_password` + `new_password` при смене пароля; при успехе остальные refresh-сессии, кроме текущей, отзываются) → `200` `UserResponse`.
-
-### 6.3 Публичный каталог (`/api/v1/public/courses`)
-
-- `GET /api/v1/public/courses?search=&page=&page_size=` — только `status='published'` и `visibility='public'`; поиск по `title`/`description` (`ilike`); ответ — страница `PublicCourseResponse` `{id, slug, title, description, owner_name, updated_at}`; кэшируется в Redis с версионированием.
-- `GET /api/v1/public/courses/{slug}` — карточка курса: `{id, slug, title, description, owner_name, modules: [{id, title, description}]}`; без материалов, файлов и участников. Неопубликованный/приватный/несуществующий → `404`.
-
-### 6.4 Курсы и участники (`/api/v1/courses`)
-
-- `GET /api/v1/courses` (`courses:read`) — ролевой список: студент — зачисленные; преподаватель — свои и со-преподаваемые; администратор — все; фильтры `search`, `status`, `visibility`, пагинация.
-- `POST /api/v1/courses` (`courses:write`, роли `teacher`/`admin`) — `{title, description?, slug?, visibility?}` → `201` `CourseResponse` (`status='draft'`). Владелец автоматически добавляется участником-преподавателем. Инвалидирует кэш каталога при публикации.
-- `GET /api/v1/courses/{course_id}` (`courses:read`) — `CourseResponse` с доступом по роли/членству; включает `modules` (кратко) и счётчики `members_count`, `assignments_count`, `quizzes_count`.
-- `PATCH /api/v1/courses/{course_id}` (`courses:write`) — владелец курса или администратор: `title?`, `description?`, `slug?`, `status?`, `visibility?` → `200`.
-- `DELETE /api/v1/courses/{course_id}` (`courses:write`) — владелец или администратор → `204` (каскадно удаляются модули, материалы, задания, сдачи, занятия, посещаемость, тесты, попытки; файлы удаляются best-effort).
-- `POST /api/v1/courses/{course_id}/enroll` (`courses:read`, роль `student`) — самостоятельная запись на `published` + `public` курс → `201`; повторная запись идемпотентна; закрытый/неопубликованный курс → `404`.
-- `GET /api/v1/courses/{course_id}/members` (`members:read`) — преподаватель/администратор: список участников; студент видит только преподавателей курса.
-- `POST /api/v1/courses/{course_id}/members` (`members:write`) — `{email, member_role: "teacher" | "student"}` → `201`; роль пользователя должна соответствовать `member_role` (преподаватель/админ для `teacher`, студент для `student`), иначе `409`/`422`; дубликат → `409`.
-- `DELETE /api/v1/courses/{course_id}/members/{user_id}` (`members:write`) — исключение участника (`status='removed'`), владельца исключить нельзя (`409`) → `204`.
-
-### 6.5 Модули и материалы
-
-- `POST /api/v1/courses/{course_id}/modules` (`courses:write`) — `{title, description?, position?}` → `201` `ModuleResponse`.
-- `PATCH /api/v1/courses/{course_id}/modules/{module_id}` (`courses:write`) — `{title?, description?, position?}` → `200`.
-- `DELETE /api/v1/courses/{course_id}/modules/{module_id}` (`courses:write`) — `204`; материалы/задания/тесты модуля не удаляются, а теряют привязку (`module_id = NULL`).
-- `GET /api/v1/courses/{course_id}/materials` (`courses:read`) — материалы курса, доступно участникам курса (студентам — только активным), преподавателю/админу; фильтры `module_id`, сортировка по `position`.
-- `POST /api/v1/courses/{course_id}/materials` (`courses:write`) — текстовый или ссылочный материал: `{type: "text" | "link", title, content?, url?, module_id?, position?}` → `201` `MaterialResponse`. Для `file` используется отдельная загрузка. Проверки согласованности полей по типу.
-- `POST /api/v1/courses/{course_id}/materials/upload` (`courses:write`, rate limit `rl:upload`) — `multipart/form-data`: поля `title`, `module_id?`, `position?`, `file` → `201` `MaterialResponse` (`type='file'`).
-- `GET /api/v1/materials/{material_id}/download` (`courses:read`) — только участникам курса/преподавателю/админу; отдаёт файл с `Content-Disposition: attachment` и `Cache-Control: private, no-store`; для `text`/`link` → `404`/`409` (не файл).
-- `PATCH /api/v1/materials/{material_id}` (`courses:write`) — `{title?, content?, url?, module_id?, position?}` → `200` (для `file` метаданные, файл не заменяется).
-- `DELETE /api/v1/materials/{material_id}` (`courses:write`) — `204`, файл удаляется best-effort.
-
-### 6.6 Задания и сдачи
-
-- `GET /api/v1/courses/{course_id}/assignments` (`assignments:read`) — участникам курса; пагинация, сортировка по `due_at`.
-- `POST /api/v1/courses/{course_id}/assignments` (`assignments:write`) — `{title, description?, module_id?, due_at?, max_score?, allow_late?}` → `201` `AssignmentResponse`.
-- `GET /api/v1/assignments/{assignment_id}` (`assignments:read`) — участникам курса/преподавателю/админу; для студента включает `my_submission` (если есть).
-- `PATCH /api/v1/assignments/{assignment_id}` (`assignments:write`) — `{title?, description?, module_id?, due_at?, max_score?, allow_late?}` → `200`.
-- `DELETE /api/v1/assignments/{assignment_id}` (`assignments:write`) — `204` (сдачи и файлы удаляются).
-- `GET /api/v1/assignments/{assignment_id}/submission` (`assignments:read`, роль `student`) — своя сдача или `404`.
-- `POST /api/v1/assignments/{assignment_id}/submission` (`submissions:submit`, роль `student`) — сдача/повторная сдача: JSON `{content?}` или `multipart/form-data` с `content?` и `file?`. Должны быть переданы текст и/или файл, иначе `422`. После `due_at` при `allow_late=false` → `409` с кодом `deadline_passed`; при `allow_late=true` выставляется `is_late=true` и возвращённый балл не ограничивается. Уже оценённая сдача не перезаписывается (`409` `already_graded`). Ответ `201`/`200` `SubmissionResponse`.
-- `GET /api/v1/assignments/{assignment_id}/submissions` (`assignments:read`, `teacher`/`admin`) — все сдачи задания с пагинацией и фильтром `status`.
-- `PATCH /api/v1/submissions/{submission_id}/grade` (`submissions:grade`, `teacher`/`admin`) — `{score, feedback?}`: `0 ≤ score ≤ assignment.max_score`, статус → `graded`, фиксируются `graded_by`, `graded_at` → `200` `SubmissionResponse`.
-- `GET /api/v1/submissions/{submission_id}/download` (`assignments:read`) — файл сдачи доступен студенту-автору, преподавателю курса, администратору.
-
-`SubmissionResponse`: `{id, assignment_id, student_id, student_name, content, file_name, mime_type, file_size, status, is_late, submitted_at, updated_at, score, feedback, graded_by, graded_at}` (без `file_key`).
-
-### 6.7 Расписание и посещаемость
-
-- `GET /api/v1/schedule?from=&to=&course_id=` (`schedule:read`) — ролевой список занятий: студент — занятия своих курсов; преподаватель — занятия своих курсов; родитель — занятия курсов подопечных (по активным связям); администратор — все. Диапазон `from`/`to` обязателен или по умолчанию 7 дней; максимум 366 дней. Для студента/родителя к занятию добавляется статус посещаемости подопечного/свой.
-- `POST /api/v1/courses/{course_id}/lessons` (`schedule:write`) — `{title, description?, starts_at, ends_at, format: "offline" | "online", location?, meeting_url?, teacher_id?}` → `201` `LessonResponse`; проверки `ends_at > starts_at`, полей формата, `teacher_id` — участник-преподаватель курса.
-- `PATCH /api/v1/lessons/{lesson_id}` (`schedule:write`) — частичное обновление полей занятия → `200`.
-- `DELETE /api/v1/lessons/{lesson_id}` (`schedule:write`) — `204` (посещаемость каскадно удаляется).
-- `GET /api/v1/lessons/{lesson_id}/attendance` (`schedule:read`, `teacher`/`admin`) — список студентов курса с отметками (или `null`, если не отмечено).
-- `PUT /api/v1/lessons/{lesson_id}/attendance` (`schedule:write`, `teacher`/`admin`) — `{records: [{student_id, status, comment?}]}`: bulk-upsert посещаемости; студенты должны быть активными участниками курса, иначе `422`; ответ — актуальный список отметок.
-
-### 6.8 Тесты и квизы
-
-- `GET /api/v1/courses/{course_id}/quizzes` (`quizzes:read`) — преподаватель/админ видят все тесты курса; студенты — только `published` в окне доступности; пагинация.
-- `POST /api/v1/courses/{course_id}/quizzes` (`quizzes:write`, `teacher`/`admin`) — `{title, description?, module_id?, time_limit_minutes?, max_attempts?, passing_score?, shuffle_questions?, available_from?, available_until?}` → `201` `QuizResponse`.
-- `GET /api/v1/quizzes/{quiz_id}` (`quizzes:read`) — преподаватель/админ получают тест с вопросами и правильными ответами; студент — только если тест `published`, доступен по окну и курс активен, вопросы без `correct_answer` (с перемешиванием при `shuffle_questions=true`).
-- `PATCH /api/v1/quizzes/{quiz_id}` (`quizzes:write`) — метаданные теста → `200`.
-- `DELETE /api/v1/quizzes/{quiz_id}` (`quizzes:write`) — `204` (вопросы и попытки каскадно удаляются).
-- `POST /api/v1/quizzes/{quiz_id}/questions` (`quizzes:write`) — `{type, prompt, options?, correct_answer, points?, position?}` → `201` `QuestionResponse` (для преподавателя с ответами). Валидация: `single_choice` — ≥ 2 вариантов, `correct_answer` — один индекс; `multiple_choice` — ≥ 2 вариантов, массив непустых уникальных индексов; `short_text` — `options=[]`, `correct_answer` — непустой массив строк.
-- `PATCH /api/v1/questions/{question_id}` (`quizzes:write`) — частичное обновление вопроса → `200`.
-- `DELETE /api/v1/questions/{question_id}` (`quizzes:write`) — `204`.
-- `POST /api/v1/quizzes/{quiz_id}/attempts` (`quizzes:take`, роль `student`, rate limit `rl:quiz:start`) — старт новой попытки: проверки публикации, окна доступности, лимита попыток (`409` `attempts_exhausted`), активной незавершённой попытки (возвращается она же) → `201` `AttemptResponse` `{id, quiz_id, attempt_number, status, started_at, expires_at, max_score, questions: [{id, type, prompt, options, points}]}`.
-- `GET /api/v1/quiz-attempts/{attempt_id}` (`quizzes:take`/`quizzes:read` по роли) — студент видит свою попытку; после завершения — `score`, `max_score`, `passed`, `completed_at`; преподаватель/админ видят любую попытку своего курса с ответами студента.
-- `POST /api/v1/quiz-attempts/{attempt_id}/submit` (`quizzes:take`, студент-владелец) — `{answers: {question_id: answer}}`. Если время вышло (`now > expires_at`) — попытка переводится в `expired`, ответ `409` с кодом `attempt_expired`; иначе автопроверка (частичный балл за `multiple_choice` не начисляется — балл за вопрос начисляется только при полном совпадении; `short_text` сравнивается без учёта регистра и крайних пробелов), статус `completed`, `passed` вычисляется по `passing_score` → `200` `AttemptResultResponse`.
-- `GET /api/v1/quizzes/{quiz_id}/attempts` (`quizzes:read`) — преподаватель/админ видят все попытки студентов курса; студент — только свои.
-
-### 6.9 Связи «родитель/куратор — студент»
-
-- `GET /api/v1/guardian-links` (`guardians:read`) — родитель/куратор видит свои заявки и связи; студент — входящие запросы и активные связи; администратор — все с фильтрами `status`, `student_id`, `guardian_id`.
-- `POST /api/v1/guardian-links` (`guardians:write`, роль `parent`, rate limit `rl:guardian`) — `{student_email, relation: "parent" | "curator"}` → `201` `GuardianLinkResponse` (`status='pending'`). Если студент с таким email не найден — `404`; повторная заявка при `revoked` переводит запись в `pending`; при `pending`/`active` — `409`.
-- `POST /api/v1/guardian-links/{link_id}/confirm` (`guardians:write`, роль `student`) — подтверждает входящую заявку своему аккаунту → `200`, `status='active'`, `confirmed_at`.
-- `DELETE /api/v1/guardian-links/{link_id}` (`guardians:write`) — отзыв родителем/куратором, студентом или администратором → `204`, `status='revoked'`, `revoked_at`.
-
-`GuardianLinkResponse`: `{id, guardian_id, guardian_name, student_id, student_name, relation, status, created_at, confirmed_at, revoked_at}`.
-
-### 6.10 Аналитика и отчёты
-
-Параметры `from`, `to`, `tz` (IANA, по умолчанию `UTC`); период ограничен 366 днями, даты не раньше `1970-01-01` и не в будущем, иначе `422` `invalid_query`. Все отчёты доступны с JWT или API-ключом со scope `analytics:read` и проверкой роли/членства.
-
-- `GET /api/v1/analytics/courses/{course_id}?from=&to=&tz=` — преподаватель курса/админ. Ответ:
-  - `period` `{from, to, tz}`
-  - `students_count`, `assignments` `{total, submissions, graded, average_score_percent}`, `attendance` `{lessons, present, absent, late, excused, attendance_rate}`, `quizzes` `{attempts, average_score_percent, passed_rate}`
-  - `students`: `[{student_id, full_name, submissions_done, submissions_graded, average_score_percent, attendance_rate, quiz_average_percent}]`
-- `GET /api/v1/analytics/students/{student_id}?from=&to=&tz=` — сам студент, активный родитель/куратор, преподаватель любого курса студента или админ. Ответ: `period`, `courses`: `[{course_id, title, average_score_percent, attendance_rate, quiz_average_percent, submissions_done, submissions_total}]`, `attendance` `{present, absent, late, excused, attendance_rate}`, `assignments`: `[{assignment_id, title, course_id, submitted_at, is_late, score, max_score, status}]`, `quizzes`: `[{quiz_id, title, course_id, attempts, best_score_percent, passed}]`.
-- `GET /api/v1/analytics/overview?from=&to=&tz=` — только `admin` (+ scope `analytics:read`): `{users: {students, teachers, parents, admins, active}, courses: {total, published, draft, archived}, assignments_count, submissions_count, quizzes_count, attendance_rate}`.
-
-### 6.11 API-ключи (`/api/v1/api-keys`)
-
-Доступно **только по JWT** (API-ключи не могут управлять API-ключами).
-
-- `GET /api/v1/api-keys` — список своих ключей (метаданные без `plain_key`/`key_hash`), новые сверху.
-- `POST /api/v1/api-keys` — `{name, scopes, expires_at?}` (rate limit `rl:apikey:create`) → `201` `{key: ApiKeyResponse, plain_key: "shub_..."}`; `plain_key` возвращается **единожды**; scopes валидируются по списку §5.2; `expires_at` должен быть в будущем.
-- `DELETE /api/v1/api-keys/{key_id}` — отзыв своего ключа (идемпотентно) → `204`.
-
-### 6.12 Администрирование пользователей (`/api/v1/admin/users`)
-
-Доступно **только по JWT с ролью `admin`** (API-ключи не допускаются).
-
-- `GET /api/v1/admin/users?search=&role=&is_active=&page=&page_size=` — пагинированный список пользователей.
-- `POST /api/v1/admin/users` — `{email, password, full_name, role: "student" | "teacher" | "admin" | "parent"}` → `201` `UserResponse` (без хэша пароля).
-- `PATCH /api/v1/admin/users/{user_id}` — `{full_name?, role?, is_active?}` → `200`; нельзя деактивировать или понизить роль последнего активного администратора (`409`).
+- Студент учится **в одном филиале** в каждый момент. Перевод в другой филиал — отдельная операция (§4.3).
+- Родитель подтверждает связь через заявку, которую студент подтверждает сам (`guardian_links`: `pending` → `active` → `revoked`).
+- Родитель видит расписание, посещаемость, результаты, счета и платежи подопечного. Материалы, файлы и сдачи — не видит.
 
 ---
 
-## 7. Спецификация MCP-сервера (`/mcp`)
+## 4. Филиалы
 
-Встроен внутрь FastAPI на базе официального Python SDK `mcp` (транспорт **Streamable HTTP** по адресу `/mcp`, `TransportSecuritySettings(enable_dns_rebinding_protection=False)` — сервис за Nginx).
+### 4.1 Свойства и публичность
 
-### 7.1 Аутентификация
+Таблица `branches`: `name`, `city` (опционально для онлайн-площадки), `address`, `timezone` (IANA), `currency` (ISO 4217), `is_online`, `is_public`, `closes_at` (UTC, `NULL` — работает), `created_at`, `updated_at`.
 
-- Каждый запрос к `/mcp` обязан содержать валидный API-ключ в заголовке `Authorization: Bearer shub_...` или `X-API-Key: shub_...`.
-- Отсутствующий, неверный, отозванный или просроченный ключ → `401 Unauthorized` в едином JSON-формате.
-- На ключ действует лимит `rl:apikey:{key_id}` → `429` с `Retry-After`.
-- Каждый инструмент проверяет `scopes` ключа и роль владельца; при нехватке прав возвращается понятная ошибка инструмента (`ToolError`).
-- Курсы, созданные через MCP, помечаются `created_via='mcp'`; аудит пишет `mcp.tool_call` без аргументов и персональных данных.
-- Все инструменты переиспользуют сервисы напрямую (без HTTP-вызовов к самому себе).
+- Онлайн-площадка — обычный филиал с `is_online = true`. Онлайн-курсы (§6.3) ведутся через такую площадку.
+- Филиал **публичен** только при `is_public = true` и `closes_at IS NULL OR closes_at > now()`.
 
-### 7.2 Инструменты MCP
+### 4.2 Закрытие филиала
 
-| Имя инструмента | Требуемый scope | Параметры | Возвращаемое значение |
+- **Закрытие с датой.** Админ и директор задают `closes_at`. Дата может быть в будущем.
+- **Проверка блокировки.** Установка `closes_at` (и повторная проверка в момент наступления даты) отклоняется с `409 branch_has_active_resources`, если в филиале есть:
+  - группы в статусе `recruiting` или `active`;
+  - активные назначения преподавателей (`group_teachers`) в группах этого филиала.
+  В `details` перечисляются группы и преподаватели.
+- **Повторная проверка по дате.** Если в момент `closes_at` активные ресурсы обнаружены, закрытие не применяется, `closes_at` сбрасывается в `NULL`, админ и директор получают уведомление (`branch.closing_blocked`).
+- **После закрытия** филиал не принимает новые группы, назначение преподавателей, зачисления, переводы, лиды и отработки. Существующая история (группы, занятия, оплаты, посещаемость) сохраняется и доступна на чтение.
+- **Открытие** обратно — операцией админа или директора (`closes_at = NULL`).
+
+### 4.3 Сотрудники в нескольких филиалах
+
+- Сотрудник может иметь доступ к нескольким филиалам (`staff_branch_access`). Уровни доступа: `view` (только просмотр) и `manage`.
+- Флаг `is_remote` в назначении отмечает удалённого сотрудника. В карточке сотрудника и в списках выводится бейдж «работает в N филиалах» (вычисляется) и «удалённо» (по флагу).
+- Преподаватель может вести группы в нескольких филиалах; его расписание объединяет занятия всех филиалов с указанием филиала.
+
+### 4.4 Перевод студента между филиалами
+
+- Перевод оформляется как переход зачисления: текущая запись в группе получает статус `transferred`, создаётся новая запись в группе другого филиала. Оба действия в одной транзакции.
+- Перевод возможен только в группу **того же курса** (план курса тот же) и только в открытый филиал.
+- История посещаемости, оценок, отработок и абонемент (привязан к студенту и курсу, а не к филиалу) сохраняются и переносятся.
+- Перевод пишется в аудит и отправляет уведомление студенту и родителю.
+
+---
+
+## 5. Публичная часть
+
+Публичные эндпоинты не требуют авторизации, доступны только на чтение (кроме заявок и отзывов) и строят ответы по **whitelist-DTO**: поля, которых нет в DTO, не попадают в ответ, даже если появятся в модели.
+
+### 5.1 Разделы сайта
+
+| Раздел | Что показывается | Условия |
+|---|---|---|
+| Каталог курсов | Название, описание, программа (темы), длительность, формат, цена по филиалам, преподаватели курса | Курс `published`, `is_public = true` |
+| Ближайшие наборы | Курс, филиал (город), дата старта, расписание, свободные места (количество, без точного числа записанных) | Группа `recruiting`, старт в будущем, группа `is_public`, курс публичен, филиал публичен и открыт |
+| Преподаватели | Имя, фото, био, публичные курсы, средняя оценка и одобренные комментарии | Профиль `is_public`, опубликован завучем/админом/директором, есть хотя бы один публичный курс или публичная группа в открытом филиале |
+| Филиалы | Город, адрес, часовой пояс, контакты | Филиал `is_public` и открыт |
+| Отзывы о курсах | Рейтинг, текст, имя автора (или «Студент»), дата | `status = approved`, `is_public = true` |
+| Оценки преподавателей | Средняя оценка и число оценок (при достижении минимума), одобренные комментарии без имени | `comment_status = approved`, `comment_is_public = true`; средняя — при `TEACHER_RATING_MIN_COUNT` оценках |
+| Заявка на курс | Форма: имя, телефон или email, курс, филиал, комментарий | Создаёт лид (§14.2); аккаунт не создаётся |
+
+### 5.2 Публикационные флаги
+
+| Сущность | Флаг | Кто выставляет | Условия и правила |
 |---|---|---|---|
-| `list_courses` | `courses:read` | `page?`, `page_size?`, `search?` | Доступные владельцу ключа курсы с пагинацией |
-| `get_course` | `courses:read` | `course_id` или `slug` | Курс с модулями и краткими счётчиками |
-| `create_course` | `courses:write` | `title`, `description?`, `slug?`, `visibility?` | Созданный курс (`created_via='mcp'`) |
-| `add_material` | `courses:write` | `course_id`, `module_id?`, `type` (`text`/`link`), `title`, `content?`, `url?` | Созданный материал (файлы через MCP не передаются) |
-| `list_assignments` | `assignments:read` | `course_id`, `page?`, `page_size?` | Список заданий курса |
-| `create_assignment` | `assignments:write` | `course_id`, `title`, `description?`, `due_at?`, `max_score?`, `allow_late?` | Созданное задание |
-| `submit_assignment` | `submissions:submit` | `assignment_id`, `content` | Сдача/обновление текстовой сдачи |
-| `grade_submission` | `submissions:grade` | `submission_id`, `score`, `feedback?` | Оценённая сдача |
-| `get_schedule` | `schedule:read` | `from?`, `to?`, `course_id?` | Занятия доступных курсов (для роли владельца ключа) |
-| `list_quizzes` | `quizzes:read` | `course_id` | Тесты курса (для студента — без правильных ответов) |
-| `get_analytics_report` | `analytics:read` | `course_id?` или `student_id?`, `from?`, `to?`, `tz?` | Отчёт по курсу, студенту или обзор (для админа) |
+| Филиал | `branches.is_public` | Админ, директор | Не работает при `closes_at` в прошлом |
+| Курс | `courses.is_public` | Админ, директор, завуч курса | Курс должен быть `published` |
+| Группа | `groups.is_public` | Завуч, директор, админ | Только `recruiting`; курс и филиал публичны |
+| Профиль преподавателя | `teacher_profiles.is_public` | **Только** завуч, админ или директор | Преподаватель редактирует профиль, но не публикует его. Публикация фиксируется в `published_by`, `published_at` |
+| Отзыв о курсе | `reviews.is_public` | Модератор (менеджер или админ) вместе с одобрением | Без `status = approved` флаг не выставляется и не работает |
+| Текст оценки преподавателя | `teacher_ratings.comment_is_public` | Модератор вместе с одобрением | Без одобрения не публикуется; числовая оценка учитывается сразу |
+
+**Общее правило:** флаг `is_public` сам по себе ничего не открывает. Публичный вывод сущности требует выполнения всех условий в цепочке (курс → филиал → группа → преподаватель). Изменение любого флага пишется в аудит.
+
+**Каскад:** скрытие курса скрывает его группы в каталоге, но не меняет их флаги. Закрытие филиала скрывает его группы и преподавателей, работающих только в нём.
+
+### 5.3 Кэш и производительность
+
+- Публичный каталог кэшируется в Redis с версионированием (`catalog:public:version`); при изменении курса, группы, филиала или профиля версия увеличивается.
+- TTL кэша — `CATALOG_CACHE_TTL_SECONDS`.
+- Публичные эндпоинты имеют отдельный лимит `rl:public:{ip}` (§17.3).
 
 ---
 
-## 8. Переменные окружения (`.env.example`)
+## 6. Курсы и программа
+
+### 6.1 Курс
+
+Таблица `courses`: `id`, `slug` (уникален без учёта регистра), `title`, `description`, `status` (`draft`, `published`, `archived`), `is_public`, `delivery` (`offline`, `online`), `lesson_duration_minutes` (по умолчанию 60), `allowed_start_times` (JSON-массив локальных времён, например `["09:00", "10:30", "18:00"]`; пустой — любое время), `meeting_link_lead_minutes` (за сколько минут до старта должна быть опубликована онлайн-ссылка, по умолчанию 30), `created_via`, `created_at`, `updated_at`.
+
+Переводы `title` и `description` — в `course_translations` (`course_id`, `locale`, `title`, `description`).
+
+Цены — в `subscription_plans` по филиалам (§13.1), а не в курсе.
+
+### 6.2 План курса (строгий)
+
+- `course_plan_items`: `course_id`, `position` (1..N, уникален в курсе), `title`, `description`, `planned_minutes` (по умолчанию из курса), `materials` (ссылки на материалы курса), переводы.
+- **Правила строгого плана:**
+  1. Группа проходит темы строго по `position`. Пропуск темы запрещён.
+  2. Занятие получает тему автоматически по очереди при генерации расписания (§8.1).
+  3. Занятие можно отметить проведённым только для **текущей** темы группы (`plan_order_violation` иначе).
+  4. Перенос занятия не меняет привязку к теме (§8.2).
+  5. Отмена занятия школой (§8.3) не сдвигает темы: тема переносится на ближайшее новое занятие, которое создаёт завуч.
+  6. Изменение плана курса не затрагивает уже проведённые занятия. Группа, у которой уже есть проведённые занятия, использует версию плана, зафиксированную при старте (`groups.plan_version`).
+- Версионирование плана: `course_plan_versions` (номер, дата публикации, автор). Новые версии не применяются к активным группам без явного действия завуча.
+
+### 6.3 Формат и онлайн-курсы
+
+- `delivery = online` помечает курс как **онлайн-only**. Группы такого курса создаются в онлайн-филиале (`is_online = true`).
+- Для онлайн-занятия обязательна ссылка на видеоконференцию `meeting_url`. Она публикуется преподавателем группы (или завучем) не позже чем за `meeting_link_lead_minutes` до старта.
+- Если ссылка не опубликована к сроку: система отправляет уведомление преподавателю и завучу (`lesson.meeting_link_missing`). Студенты получают уведомление только о публикации ссылки.
+- Для очных курсов поле `location` (аудитория) обязательно; `meeting_url` — опционально (например, дистанционное дополнение).
+
+---
+
+## 7. Группы
+
+### 7.1 Модель и статусы
+
+Таблица `groups`: `id`, `course_id`, `branch_id`, `title`, `status`, `start_date` (локальная дата филиала), `end_date` (опционально), `capacity` (вместимость), `rate_coefficient` (ручной коэффициент ставки преподавателя, по умолчанию `1.00`; например, `0.70` при малом числе студентов), `plan_version`, `academic_head_id` (завуч группы), `is_public`, `created_at`, `updated_at`.
+
+Шаблон расписания — `group_schedule_slots`: `group_id`, `weekday` (1–7), `starts_local_time`, `duration_minutes` (по умолчанию из курса), `format` (`offline`/`online`), `location`, `meeting_url` (для онлайн-групп — общая ссылка по умолчанию, может быть переопределена на занятии).
+
+**Статусы группы:**
+
+| Статус | Значение | Переходы |
+|---|---|---|
+| `draft` | Группа создана, не открыта для набора | → `recruiting`, → `cancelled` |
+| `recruiting` | Набор открыт, группа в «Ближайших наборах» (если `is_public`) | → `active`, → `cancelled` |
+| `active` | Занятия идут по плану | → `finished`, → `cancelled` (только без проведённых занятий) |
+| `finished` | Все темы пройдены | — |
+| `cancelled` | Группа отменена (набор не состоялся) | — |
+
+Переход `recruiting → active` требует: назначен хотя бы один преподаватель, сгенерировано расписание на весь план (§8.1). Группа в статусе `active` с проведёнными занятиями не может быть удалена, только отменена завучем с причиной.
+
+Вместимость: зачисление сверх `capacity` отклоняется (`409 group_full`), пока админ или директор не увеличит вместимость.
+
+### 7.2 Ответственные
+
+- **Преподаватели группы** — `group_teachers`: `group_id`, `teacher_id`, `is_primary`, `assigned_at`, `unassigned_at`. Назначить можно только преподавателя с доступом `manage` или `view` к филиалу группы; назначение в закрытый филиал запрещено.
+- **Завуч группы** — `groups.academic_head_id`. Назначается директором или админом. Завуч видит и изменяет только свои группы.
+- Смена преподавателя посреди курса создаёт запись с `unassigned_at` у предыдущего и не меняет проведённые занятия. Оплата за проведённые занятия считается по тому преподавателю, который вёл занятие (§14.1).
+
+### 7.3 Зачисление
+
+- Таблица `group_students`: `group_id`, `student_id`, `status` (`active`, `transferred`, `completed`, `dropped`), `joined_at`, `left_at`.
+- Студент зачисляется в группу курса, открытую для набора, если филиал открыт и нет другой активной записи в группах того же филиала на этот же курс.
+- Студент может быть активен в **одном филиале** одновременно (§3.5).
+- Зачисление из лида выполняется менеджером или директором (§14.2); прямое зачисление админом, директором или завучем — тоже допустимо.
+- Студент может самостоятельно записаться на публичный курс только через лид или через кабинет при наличии открытого набора; в первой версии — только через лид (чтобы не обходить счета).
+
+### 7.4 Исключение и завершение
+
+- Исключение: статус `dropped`, `left_at`. Начисления за уже проведённые занятия сохраняются, абонемент — по правилам §13.
+- Завершение курса студентом: статус `completed` при завершении группы.
+
+---
+
+## 8. Расписание, занятия и переносы
+
+### 8.1 Генерация занятий
+
+- При переходе группы в `active` система генерирует занятия по `group_schedule_slots` от `start_date` на весь план курса: каждой теме (`course_plan_items`) соответствует одно занятие, в порядке `position`.
+- Время каждого занятия вычисляется в часовом поясе филиала и хранится в UTC (`lessons.starts_at`, `lessons.ends_at`).
+- Длительность: `group_schedule_slots.duration_minutes`, иначе `courses.lesson_duration_minutes`.
+- Время начала должно входить в `courses.allowed_start_times`, если список не пуст (проверка при создании шаблона, `422 start_time_not_allowed`).
+- Если занятие попадает на праздник, закрытие филиала или дату без возможности провести, его нужно перенести вручную (§8.2).
+
+### 8.2 Перенос занятия
+
+- **Переносится только одно занятие.** Остальные занятия группы не двигаются, темы сохраняют порядок.
+- Инициатор: завуч группы, директор, админ или преподаватель группы (с согласованием завуча — в интерфейсе). Студент может **запросить** перенос (`lesson_change_requests`), решение принимает завуч.
+- Новое время должно быть в будущем, в открытом филиале, не пересекаться с другим занятием преподавателя и занятием группы.
+- Все переносы хранятся в `lesson_reschedules`: старое и новое время, инициатор, причина, дата. Календарь показывает актуальное время, журнал — историю.
+- Перенос не списывает абонемент и не влияет на оплату преподавателя (оплата — за проведённое занятие).
+- Студенты группы и родители получают уведомление `lesson.rescheduled` (push, email, Telegram по предпочтениям).
+
+### 8.3 Отмена занятия школой
+
+- Статус занятия `cancelled_by_school` с причиной. Тема остаётся не пройденной и переходит на ближайшее новое занятие, которое создаёт завуч (новое занятие привязывается к той же теме, `plan_order` не нарушается).
+- Занятие не списывает абонемент у студентов, не оплачивается преподавателю.
+- Студенты получают уведомление `lesson.cancelled`, для отработки автоматически открывается слот (§9).
+
+### 8.4 Онлайн-ссылка
+
+- `lessons.meeting_url` и `lessons.meeting_link_published_at`. Ссылка берётся из шаблона группы, если на занятии не задана явно.
+- Публикация ссылки (или её изменение) — событие `lesson.meeting_link_published`, студенты получают уведомление.
+- Проверка срока: за `meeting_link_lead_minutes` до старта, если ссылки нет — `lesson.meeting_link_missing` преподавателю и завучу.
+
+### 8.5 Статусы занятия
+
+`planned` → `held` (проведено, отмечается преподавателем или завучем; оплата преподавателя начисляется) | `cancelled_by_school` (§8.3) | `cancelled_by_teacher` (с согласованием завуча, требует переноса или отмены).
+
+Проведение занятия возможно только для текущей темы группы (§6.2).
+
+### 8.6 Календарь
+
+- Единый эндпоинт `GET /api/v1/calendar?from=&to=&tz=`. Выдача зависит от роли (§3.3): студент — свои группы; родитель — группы подопечных; преподаватель — свои занятия; завуч — группы, за которые отвечает; директор и админ — занятия филиалов с доступом.
+- Элементы календаря: занятие (тема, время, филиал, формат, ссылка для онлайн), отработка, перенос (с пометкой), отмена.
+- Персональная **iCal-подписка**: `GET /api/v1/calendar/feed/{token}.ics`. Токен одноразово выдаётся пользователю, хранится хэшем, может быть отозван. Доступ по токену — только чтение своих данных согласно роли.
+
+---
+
+## 9. Отработки
+
+- Отработка — это запись студента на **свободный слот** вместо пропущенного занятия. Студент выбирает слот сам.
+- Условия допустимости слота:
+  1. Занятие принадлежит той же теме плана курса, что и пропущенное (`course_plan_item_id`).
+  2. Занятие в будущем, статус `planned`.
+  3. Филиал слота совпадает с филиалом студента (или курс онлайн-only и слот в онлайн-филиале).
+  4. Есть свободное место (`capacity` группы минус активные записи и отработки).
+  5. У студента нет другого занятия в это же время.
+- Пропущенное занятие должно быть отмечено как `absent` или `excused` (§10). Одна пропущенная встреча — одна отработка. Отработка по одному пропуску не может быть создана дважды.
+- Статусы `makeup_bookings`: `booked` → `attended` (отмечается посещение) | `missed` (студент не пришёл) | `cancelled` (отменена студентом не позднее чем за `MAKEUP_CANCEL_HOURS` до занятия).
+- **Оплата:** отработка не списывает абонемент. Отработка не оплачивается преподавателю дополнительно (оплата уже начислена за занятие группы, на которое студент пришёл).
+- Студент видит пропущенные занятия и свободные слоты в своём кабинете и в мобильном приложении; завуч видит очередь отработок.
+
+---
+
+## 10. Посещаемость
+
+- Таблица `attendance`: `lesson_id`, `student_id`, `status` (`present`, `late`, `absent`, `excused`, `makeup_attended`), `comment`, `marked_by`, `marked_at`, `charged` (списано ли занятие из абонемента).
+- Отметка выполняется преподавателем группы или завучем. Отметки можно исправлять в течение `ATTENDANCE_EDIT_WINDOW_HOURS` (по умолчанию 72); после — только завучем или директором с причиной.
+- Массовая отметка: `PUT /api/v1/lessons/{id}/attendance` (bulk upsert), с заголовком `Idempotency-Key` для повторной отправки с мобильного клиента.
+- **Правила списания абонемента** (§13.3): `present`, `late`, `absent` (неуважительный пропуск) — списываются; `excused` (уважительная причина), `makeup_attended` (отработка), занятия, перенесённые или отменённые школой, — **не списываются**.
+- Посещаемость влияет на аналитику (§20) и на условия удержания менеджеров (§14.2).
+
+---
+
+## 11. Учебный контент: материалы, задания, тесты
+
+Модуль `learning` работает внутри группы и курса.
+
+### 11.1 Материалы
+
+- Модули курса (`course_modules`) — необязательная группировка тем; материалы (`materials`) типов `text`, `link`, `file`, привязываются к теме плана (`plan_item_id`) или модулю.
+- Файлы: whitelist MIME-типов и расширений, лимит размера `MATERIAL_MAX_FILE_SIZE_MB`, случайные ключи хранения, выдача только авторизованными эндпоинтами (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`).
+- Доступ к материалам — участникам группы (студенты — активным), преподавателям группы, завучу и директору филиала. Родители материалы не видят.
+
+### 11.2 Задания и сдачи
+
+- `assignments`: группа, тема плана (опционально), `title`, `description`, `due_at`, `max_score`, `allow_late`.
+- `submissions`: студент, задание, текст и/или файл, `status` (`submitted`, `graded`), `is_late`, `score` (`0..max_score`), `feedback`, `graded_by`, `graded_at`. Одна актуальная сдача на задание; повторная сдача до оценки перезаписывает предыдущую; после оценки — `409 already_graded`.
+- Просрочка без `allow_late` — `409 deadline_passed`.
+
+### 11.3 Тесты
+
+- `quizzes`: группа, тема (опционально), `time_limit_minutes`, `max_attempts`, `passing_score` (%), `shuffle_questions`, окно доступности (`available_from`, `available_until`), статус `draft`/`published`/`archived`.
+- `quiz_questions`: типы `single_choice`, `multiple_choice`, `short_text`; `options`, `correct_answer` (скрыт от студентов), `points`.
+- Попытки (`quiz_attempts`): таймер на сервере (`expires_at`), автопроверка, статусы `in_progress`, `completed`, `expired`. Частичный балл за `multiple_choice` не начисляется. `short_text` сравнивается без учёта регистра и крайних пробелов.
+- Старт попытки ограничен `rl:quiz:start` (§17.3).
+
+---
+
+## 12. Финансы: абонементы, счета, платежи, долги
+
+### 12.1 Тарифы
+
+`subscription_plans`: `course_id`, `branch_id`, `lessons_count` (количество занятий), `price_minor` (минорные единицы), `currency` (берётся из филиала), `is_active`, `valid_from`, `valid_to`.
+
+Тарифы меняются только для новых счетов. Уже выставленные счета сохраняют цену.
+
+### 12.2 Счета и платежи
+
+- `invoices`: студент, тариф (`subscription_plan_id`), сумма, `status` (`unpaid`, `paid`, `cancelled`, `refunded`), `due_at`, `issued_at`, `paid_at`, `created_by`.
+- `payments`: счёт, сумма, способ (`cash`, `card_terminal`, `bank_transfer`, `other`), `paid_at`, `recorded_by`, `idempotency_key`. Платёж фиксируется сотрудником (онлайн-оплаты в первой версии нет). Частичная оплата допустима; счёт `paid` — когда сумма платежей ≥ суммы.
+- При полной оплате счёта создаётся **абонемент** (`subscriptions`): `student_id`, `course_id`, `lessons_total`, `lessons_used`, `valid_until` (опционально), `status` (`active`, `exhausted`, `expired`, `cancelled`). Абонемент привязан к студенту и курсу, а не к филиалу — поэтому переживает перевод.
+- **Журнал списаний** `subscription_ledger`: `subscription_id`, `type` (`attendance_charge`, `refund`, `adjustment`, `transfer_out`), `lessons_delta`, `reference` (ссылка на `attendance` или документ), `created_by`, `created_at`. Баланс — сумма `lessons_delta` (хранится в `lessons_used`, журнал — источник истины).
+
+### 12.3 Списание занятий
+
+- Списание выполняется при отметке посещаемости со статусом `present`, `late`, `absent` (§10) — ровно одна запись в журнале на пару «студент — занятие» (защита от двойного списания).
+- Если активного абонемента нет или он исчерпан, посещение фиксируется, но в журнал записывается `charged = false`, а студенту и менеджеру уходит уведомление `subscription.exhausted`.
+- Отмена отметки (исправление ошибки) компенсирует списание записью `adjustment` с ссылкой на исходную.
+
+### 12.4 Долги
+
+- **Долг** = счёт в статусе `unpaid` с `due_at` в прошлом, либо занятия, посещённые без активного абонемента (`charged = false`) — если филиал включил правило «посещение без оплаты создаёт долг» (`branch_features.debt_on_uncharged_attendance`).
+- Отчёт по долгам — по филиалу и по менеджеру (только для директора и админа). Напоминания об оплате — уведомлением (`invoice.due_soon`, `invoice.overdue`).
+- Возврат: `refunded` создаёт запись `refund` в журнале и платёж с отрицательной суммой.
+
+---
+
+## 13. Ставки, начисления и лиды
+
+### 13.1 Ставки преподавателей
+
+- `teacher_rates`: `teacher_id`, `course_id` (опционально; `NULL` — базовая ставка), `amount_minor`, `currency`, `valid_from`, `valid_to`.
+- Приоритет выбора: ставка преподавателя для курса → базовая ставка преподавателя.
+- **Оплата за занятие:** `amount_minor × groups.rate_coefficient`, округление по правилам валюты (банковское, до минорной единицы).
+- Начисление создаётся **только при статусе занятия `held`** и не начисляется за `cancelled_by_school`, за перенос (за фактическое проведение — в новом времени) и за отработки.
+- Коэффициент группы (например, `0.70` при малом числе студентов) задаётся завучем или директором вручную; изменение коэффициента действует только на занятия, которые ещё не начислены.
+
+### 13.2 Лиды
+
+- `leads`: `name`, `phone` (шифрованное поле), `email`, `source` (`site`, `manager`, `referral`, `other`), `course_id`, `branch_id`, `status` (`new`, `contacted`, `trial`, `accepted`, `rejected`, `lost`), `assigned_manager_id`, `student_id` (после принятия), `group_id` (после зачисления), `comment`, `created_at`, `updated_at`.
+- Заявка с сайта создаёт лид без аккаунта. Назначение менеджера: автоматически по филиалу (round-robin) или вручную директором.
+- Статус `accepted` — студент принят: создаётся аккаунт студента (если его нет), выполняется зачисление в группу и создание счёта. Это запускает начисления менеджера (§13.3).
+- Персональные данные лидов хранятся не дольше `LEAD_RETENTION_DAYS` после статуса `rejected`/`lost`, затем обезличиваются.
+
+### 13.3 Менеджерская комбинированная ставка
+
+Правило оплаты менеджера (`manager_rules`: `manager_id`, `branch_id`, `fixed_per_accepted_minor`, `percent_first_payment_bp` (базисные пункты, 1 % = 100), `retention_bonus_minor`, `retention_months`, `valid_from`, `valid_to`) даёт три вида начислений:
+
+1. **Фикс за принятого студента** — при переходе лида в `accepted`.
+2. **Процент от первого платежа** — от первого платежа по счёту, созданному для этого студента, в процентах от суммы платежа.
+3. **Бонус за удержание** — единовременно, если студент остаётся в статусе `active` через `retention_months` после зачисления.
+
+Все начисления пишутся в `payroll_accruals` (`recipient_id`, `recipient_type`, `source_type`, `source_id`, `amount_minor`, `currency`, `status`: `accrued`, `approved`, `paid`, `reversed`, `created_at`). Возврат платежа сторнирует связанное начисление (`reversed`).
+
+### 13.4 Выплатные периоды
+
+- Начисления группируются по периодам (`payroll_periods`: месяц, филиал, статус `open`, `closed`, `paid`).
+- Закрытие периода — действие директора или админа; после закрытия начисления не меняются, исправления создаются отдельными `adjustment`-записями.
+- Выгрузка ведомости по периоду (CSV/JSON) — для бухгалтерии. Интеграции с внешней бухгалтерией в первой версии нет.
+
+---
+
+## 14. Отзывы и оценки преподавателей
+
+### 14.1 Отзывы о курсах
+
+- `reviews`: `course_id`, `author_user_id` (опционально), `author_name`, `rating` (1–5), `text`, `status` (`pending`, `approved`, `rejected`), `is_public`, `moderated_by`, `moderated_at`, `created_at`.
+- Оставить отзыв может студент с записью на курс (хотя бы в одной группе, включая завершённые). Без записи отзыв отклоняется.
+- Публикация — только после одобрения модератором (менеджер или админ). `is_public` выставляется вместе с одобрением и не обходит модерацию.
+
+### 14.2 Оценки преподавателей
+
+`teacher_ratings`: `teacher_id`, `student_id`, `rating` (1–5), `comment` (опционально), `comment_status` (`pending`, `approved`, `rejected`, `NULL`, если текста нет), `comment_is_public`, `moderated_by`, `moderated_at`, `created_at`, `updated_at`. Одна актуальная оценка на пару «студент — преподаватель».
+
+- Оценить может только студент, у которого есть (или была) запись в группе этого преподавателя. Исключённый из группы студент сохраняет уже выставленную оценку.
+- Числовая оценка учитывается сразу. Текст комментария публикуется после модерации (`comment_status = approved` и `comment_is_public = true`).
+- **Видимость автора:** преподаватель видит только агрегаты (средняя, число оценок, одобренные комментарии без имён). Завуч, директор и админ видят автора в пределах своих филиалов. Студенты не видят чужие оценки.
+- **Публичная средняя** показывается только при количестве оценок не меньше `TEACHER_RATING_MIN_COUNT` (по умолчанию 5); до этого — «недостаточно оценок».
+- Родители преподавателей не оценивают (в первой версии).
+
+### 14.3 Модерация
+
+- Очередь модерации — `GET /api/v1/moderation/queue` (отзывы о курсах и комментарии к оценкам), доступна менеджеру и админу в своих филиалах.
+- Решение: `approve` или `reject` с причиной. Каждое решение пишется в аудит (`review.moderated`, `teacher_rating.moderated`) без текста отзыва и без имени автора.
+- Отклонённый текст скрывается, числовая оценка остаётся.
+
+---
+
+## 15. Уведомления и мобильные push
+
+### 15.1 Каналы
+
+- **Push** (FCM) — мобильное приложение: переносы, отмены, ссылки на онлайн-занятия, напоминания, оценки, счета, отработки.
+- **Email** — счета, заявки, важные изменения, восстановление доступа.
+- **Telegram-бот** — напоминания и уведомления для студентов и родителей; привязка аккаунта одноразовым кодом из кабинета.
+- Выбор каналов и типов событий — `notification_preferences` (пользователь, тип события, канал, включено). Обязательные уведомления (счета, отмены занятий, безопасность) нельзя отключить.
+
+### 15.2 Механизм
+
+- Доменные события пишутся в `outbox_events` в той же транзакции, что и изменение. Воркер читает outbox, формирует уведомления по предпочтениям и отправляет через каналы.
+- Повторные попытки с экспоненциальной задержкой, после `NOTIFICATION_MAX_ATTEMPTS` — статус `failed` и запись в аудит/метрики.
+- Напоминания о занятиях (`lesson.reminder`) за `REMINDER_BEFORE_MINUTES` ставятся в очередь заранее планировщиком.
+- Шаблоны уведомлений — в `ru` и `en` (через i18n-ключи), язык — из профиля пользователя.
+
+### 15.3 Типы событий (первая версия)
+
+`lesson.rescheduled`, `lesson.cancelled`, `lesson.meeting_link_published`, `lesson.meeting_link_missing` (внутреннее), `lesson.reminder`, `makeup.booked`, `makeup.cancelled`, `attendance.marked` (для родителя по желанию), `invoice.issued`, `invoice.due_soon`, `invoice.overdue`, `payment.received`, `subscription.low` (осталось ≤ 2 занятия), `subscription.exhausted`, `review.moderated`, `teacher_rating.moderated`, `assignment.graded`, `quiz.published`, `group.started`, `group.transfer`, `branch.closing_blocked` (внутреннее), `guardian.request`, `guardian.confirmed`, `lead.assigned`.
+
+---
+
+## 16. Безопасность
+
+### 16.1 Аутентификация
+
+- **Пароли:** Argon2id (`pwdlib[argon2]`), минимум 15 символов для аккаунта. Хэширование и проверка — в ограниченном пуле потоков (`PASSWORD_HASH_MAX_WORKERS`), dummy-хэш для несуществующего email; одинаковый ответ `401` для неверных данных и неактивного аккаунта.
+- **Access JWT:** HS256 (`JWT_ALGORITHM`), TTL 15 минут. Web хранит его **только в памяти**; мобильное приложение — в памяти процесса, не в незашифрованном хранилище.
+- **Refresh JWT:** TTL 7 дней, с claims `sub`, `type`, `jti`, `fam` (семейство), `iat`, `exp`, `did` (идентификатор устройства). В Redis: `refresh:{user_id}:{jti}` и `refresh:family:{user_id}:{fam}`.
+  - **Web:** refresh передаётся в `httpOnly`, `SameSite=Lax`, `Secure` (prod) cookie с путём `/api/v1/auth`.
+  - **Mobile:** refresh возвращается в теле ответа и хранится в `flutter_secure_storage` (Keychain/Keystore); запросы обновления содержат `device_id`. Заголовки cookie в мобильном клиенте не используются.
+  - Ротация при каждом обновлении; повторное использование ротированного токена отзывает всё семейство (reuse detection); logout отзывает текущую сессию; смена пароля отзывает все сессии, кроме текущей.
+- **Устройства:** `user_devices` (платформа, `app_version`, FCM-токен, `last_seen_at`, `revoked_at`). Пользователь видит список устройств и может отозвать любое. Отзыв устройства отзывает его refresh-семейство и удаляет FCM-токен.
+- **MFA:** в первой версии не реализуется, закладывается в модель `users` (поле `mfa_enabled`) и модуль `identity` для роли `admin` и `director`.
+
+### 16.2 API-ключи, scopes и MCP
+
+- Формат `shub_<32 urlsafe>`, в БД только SHA-256-хэш, открытый ключ показывается один раз.
+- Ключ ограничен scopes и ролью владельца (пересечение прав). API-ключи не могут управлять API-ключами, сотрудниками и пользователями.
+- Scopes: `courses:read`, `courses:write`, `groups:read`, `groups:write`, `schedule:read`, `schedule:write`, `attendance:read`, `attendance:write`, `learning:read`, `learning:write`, `billing:read`, `billing:write`, `feedback:moderate`, `analytics:read`, `calendar:read`.
+- Единая зависимость `require_auth(scope)` проверяет JWT (по роли и филиалу) или API-ключ (scope, роль владельца, лимит `rl:apikey:{key_id}`).
+- MCP (§22) использует те же ключи.
+
+### 16.3 Rate limiting (Redis)
+
+Атомарный Lua-скрипт (INCR + EXPIRE + TIME). Все ответы с лимитом содержат `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; при `429` — `Retry-After`.
+
+| Сценарий | Ключ | Лимит по умолчанию |
+|---|---|---|
+| Публичный каталог и заявки | `rl:public:{ip}` | 120 / мин (заявки — 5 / час на IP) |
+| Вход, регистрация, refresh | `rl:auth:{ip}` | 10 / мин |
+| Запросы мобильного и web-клиента (пользователь) | `rl:user:{user_id}` | 300 / мин |
+| Запросы по API-ключу / MCP | `rl:apikey:{key_id}` | 120 / мин |
+| Создание API-ключа | `rl:apikey:create:{user_id}` | 10 / мин |
+| Загрузка файлов | `rl:upload:{user_id}` | 30 / час |
+| Старт попытки теста | `rl:quiz:start:{user_id}` | 20 / час |
+| Заявка родителя / запрос перевода | `rl:request:{user_id}` | 10 / час |
+| Отработка (создание) | `rl:makeup:{user_id}` | 10 / день |
+| Подбор пароля | `rl:pwd:{ip}` | 10 / 10 мин |
+| Переходы по ссылкам (если модуль подключён) | `rl:redir:{ip}` | 300 / мин |
+
+### 16.4 Персональные данные
+
+- Телефоны, email, паспортные и платёжные реквизиты в логах и метриках не пишутся.
+- Сырые IP-адреса не сохраняются в БД; для антиабуза — солёный хэш (`IP_HASH_SALT`).
+- Поля `leads.phone` и `users.phone` шифруются на уровне приложения (ключ `FIELD_ENCRYPTION_KEY`).
+- Экспорт и удаление персональных данных (право на доступ и удаление) — эндпоинты администратора; удаление — обезличивание с сохранением финансовой истории.
+- Продакшен-валидация секретов (`ENVIRONMENT=production`): `JWT_SECRET_KEY` ≥ 32 символов, `IP_HASH_SALT` ≥ 32, `FIELD_ENCRYPTION_KEY` задан, пароль PostgreSQL ≥ 16, `GRAFANA_ADMIN_PASSWORD` ≥ 16; значения-заглушки отклоняются; ошибки не содержат значений секретов.
+
+### 16.5 Файлы
+
+Whitelist MIME и расширений, лимиты размера, случайные ключи, защита от path traversal, санитизация имён, выдача через авторизованные эндпоинты, best-effort удаление. Подробности — §11.1.
+
+---
+
+## 17. Аудит
+
+Аудит пишется структурированным логгером `studyhub.audit` (JSON, поток Loki) и не содержит паролей, токенов, API-ключей, email, телефонов, сырых IP, текста отзывов и содержимого работ.
+
+| Поле | Описание |
+|---|---|
+| `audit` | `true` |
+| `event` | Имя события (таблица ниже) |
+| `actor_type` / `actor_id` | `user`, `api_key`, `mcp`, `system`; UUID актора |
+| `branch_id` | Филиал, в котором выполнено действие (если применимо) |
+| `entity_type` / `entity_id` | Тип и UUID объекта |
+| `result` | `success` или `failure` |
+| `details` | Безопасные поля: `changed_fields`, `status_from`, `status_to`, `reason_code`, `created_via` и т. п. |
+| `request_id`, `trace_id`, `span_id` | Корреляция |
+
+**События:** `auth.register`, `auth.login`, `auth.logout`, `auth.device_revoked`, `branch.created`, `branch.updated`, `branch.closure_set`, `branch.closure_blocked`, `branch.reopened`, `staff.created`, `staff.access_changed`, `course.created`, `course.updated`, `course.visibility_changed`, `course.plan_changed`, `group.created`, `group.status_changed`, `group.teacher_changed`, `group.academic_head_changed`, `student.enrolled`, `student.transferred`, `student.dropped`, `lesson.rescheduled`, `lesson.cancelled_by_school`, `lesson.held`, `lesson.meeting_link_published`, `makeup.booked`, `makeup.cancelled`, `attendance.marked`, `attendance.corrected`, `invoice.issued`, `invoice.cancelled`, `payment.recorded`, `subscription.adjusted`, `teacher_rate.changed`, `group.rate_coefficient_changed`, `lead.created`, `lead.status_changed`, `lead.assigned`, `payroll.period_closed`, `review.submitted`, `review.moderated`, `teacher_rating.submitted`, `teacher_rating.moderated`, `teacher_profile.published`, `teacher_profile.unpublished`, `api_key.created`, `api_key.revoked`, `mcp.tool_call`, `admin.user_created`, `admin.user_updated`, `admin.data_exported`, `admin.data_anonymized`.
+
+Retention аудита определяется retention Loki (по умолчанию 7 дней) и политикой хранения (§23.4). Финансовые события хранятся в БД (`payments`, `subscription_ledger`, `payroll_accruals`) независимо от логов.
+
+---
+
+## 18. Модель данных
+
+Все первичные ключи — `UUID` (`uuid4`), все метки времени — `TIMESTAMPTZ` (UTC), деньги — `BIGINT` в минорных единицах. Каждая таблица создаётся **отдельной миграцией Alembic**, в порядке внешних ключей. Полные поля и ограничения описываются в модуле `models.py` при реализации этапа; ниже — сводка назначения и ключевых ограничений.
+
+| Модуль | Таблица | Назначение и ключевые ограничения |
+|---|---|---|
+| identity | `users` | `email` UNIQUE (lower), `role`, `full_name`, `is_active`, `has_all_branches`, `mfa_enabled` |
+| identity | `user_devices` | Устройства: `user_id`, `platform`, `device_id` UNIQUE, `fcm_token`, `app_version`, `revoked_at` |
+| identity | `api_keys` | `owner_id`, `prefix`, `key_hash` UNIQUE, `scopes` JSONB, `expires_at`, `is_revoked` |
+| identity | `calendar_feed_tokens` | `user_id`, `token_hash` UNIQUE, `revoked_at` |
+| organization | `branches` | §4.1; `timezone`, `currency`, `is_online`, `is_public`, `closes_at` |
+| organization | `staff_branch_access` | UNIQUE `(user_id, branch_id)`, `access_level`, `is_remote` |
+| organization | `branch_features` | `branch_id`, `feature_key`, `enabled` (UNIQUE `(branch_id, feature_key)`) |
+| catalog | `courses` | §6.1; UNIQUE `lower(slug)`, `status`, `is_public`, `delivery` |
+| catalog | `course_translations` | `course_id`, `locale`, `title`, `description` (UNIQUE `(course_id, locale)`) |
+| catalog | `course_plan_items` | `course_id`, `position` (UNIQUE `(course_id, position)`), `planned_minutes` |
+| catalog | `course_plan_versions` | Версии плана: `course_id`, `version`, `published_at`, `published_by` |
+| catalog | `teacher_profiles` | `user_id` UNIQUE, `display_name`, `bio`, `photo_key`, `is_public`, `published_by`, `published_at` |
+| catalog | `subscription_plans` | Тарифы: `course_id`, `branch_id`, `lessons_count`, `price_minor`, `valid_from`, `valid_to` |
+| groups | `groups` | §7.1; `course_id`, `branch_id`, `status`, `capacity`, `rate_coefficient`, `academic_head_id`, `is_public` |
+| groups | `group_schedule_slots` | Шаблон: `group_id`, `weekday`, `starts_local_time`, `duration_minutes` |
+| groups | `group_teachers` | `group_id`, `teacher_id`, `is_primary`, `assigned_at`, `unassigned_at` |
+| groups | `group_students` | `group_id`, `student_id`, `status`, `joined_at`, `left_at`; частичный UNIQUE на активную запись студента в курсе |
+| groups | `guardian_links` | `guardian_id`, `student_id`, `relation`, `status` (`pending`, `active`, `revoked`) |
+| schedule | `lessons` | `group_id`, `plan_item_id`, `teacher_id`, `starts_at`, `ends_at`, `status`, `format`, `location`, `meeting_url`, `meeting_link_published_at`; CHECK `ends_at > starts_at` |
+| schedule | `lesson_reschedules` | История переносов: `lesson_id`, старое и новое время, `initiated_by`, `reason` |
+| schedule | `lesson_change_requests` | Запросы студентов на перенос: `lesson_id`, `student_id`, `status`, `decided_by` |
+| attendance | `attendance` | UNIQUE `(lesson_id, student_id)`, `status`, `charged`, `marked_by`, `marked_at` |
+| attendance | `makeup_bookings` | `missed_attendance_id` UNIQUE (одна отработка на пропуск), `target_lesson_id`, `student_id`, `status` |
+| learning | `course_modules`, `materials`, `assignments`, `submissions`, `quizzes`, `quiz_questions`, `quiz_attempts` | §11; у `submissions` UNIQUE `(assignment_id, student_id)`, у `quiz_attempts` UNIQUE `(quiz_id, student_id, attempt_number)` |
+| billing | `invoices` | `student_id`, `subscription_plan_id`, `amount_minor`, `status`, `due_at`, `issued_at`, `paid_at` |
+| billing | `payments` | `invoice_id`, `amount_minor`, `method`, `paid_at`, `recorded_by`, `idempotency_key` UNIQUE |
+| billing | `subscriptions` | `student_id`, `course_id`, `lessons_total`, `lessons_used`, `valid_until`, `status` |
+| billing | `subscription_ledger` | Журнал списаний: `subscription_id`, `type`, `lessons_delta`, `reference`, `created_by` (append-only) |
+| compensation | `teacher_rates` | `teacher_id`, `course_id` (опц.), `amount_minor`, `currency`, `valid_from`, `valid_to` |
+| compensation | `manager_rules` | §13.3: фикс, процент (bp), бонус удержания, `retention_months` |
+| compensation | `payroll_periods` | `branch_id`, `period` (месяц), `status` |
+| compensation | `payroll_accruals` | Начисления: `recipient_id`, `source_type`, `source_id`, `amount_minor`, `status` |
+| crm | `leads` | §13.2; `phone` зашифрован, `status`, `assigned_manager_id` |
+| feedback | `reviews` | §14.1; `status`, `is_public`, `moderated_by` |
+| feedback | `teacher_ratings` | §14.2; UNIQUE `(teacher_id, student_id)`; CHECK `teacher_id <> student_id` |
+| notifications | `outbox_events` | Событие, payload без PII, `status`, `attempts`, `available_at` |
+| notifications | `notification_preferences` | `user_id`, `event_type`, `channel`, `enabled` (UNIQUE) |
+| notifications | `telegram_links` | `user_id`, `chat_id`, `linked_at`, `unlinked_at` |
+| audit | — | Аудит в логах (§17), финансовые записи — в своих таблицах |
+
+Все таблицы с `branch_id` индексируются по нему (запросы по филиалу — основной путь). Журнал `subscription_ledger` и `payroll_accruals` — append-only: исправления создают новые записи, существующие не редактируются.
+
+---
+
+## 19. API-контракт
+
+### 19.1 Конвенции
+
+- Префикс `/api/v1`, JSON, даты ISO 8601 в UTC, деньги — объект `{"amount_minor": 150000, "currency": "RUB"}`.
+- **Пагинация:** офсетная (`page`, `page_size` 1–100) для админских таблиц; курсорная (`cursor`, `limit`) для ленты и календаря.
+- **Фильтры по филиалу:** параметр `branch_id` опционален; без него — все видимые филиалы. Чужой филиал — `404`.
+- **Ошибки:** `{"error": {"code": "...", "message": "...", "details": {...}}}` с кодом из §3.4.
+- **Идемпотентность:** заголовок `Idempotency-Key` обязателен для `POST` платежей, отметок посещаемости, сдач заданий, отработок, заявок с мобильного клиента. Повтор с тем же ключом возвращает первый результат.
+- **Конкурентность:** ресурсы занятий, групп и счетов отдают `ETag`/`updated_at`; изменение с `If-Match` при несовпадении возвращает `412`.
+- **Языки:** `Accept-Language: ru|en`; локализуемые поля отдаются на запрошенном языке с фолбэком на `ru`.
+- **Версия клиента:** заголовок `X-App-Version` (мобильный клиент) и `GET /api/v1/meta` (`min_app_version`, `api_version`).
+- **Служебные:** `GET /health`, `GET /metrics` (внутренний), `GET /docs` (OpenAPI).
+
+### 19.2 Ресурсы
+
+| Группа | Основные эндпоинты |
+|---|---|
+| Auth | `POST /auth/register` (только студент, `extra="forbid"`), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `GET/DELETE /auth/devices` |
+| Публичное | `GET /public/courses`, `GET /public/courses/{slug}`, `GET /public/upcoming-groups`, `GET /public/branches`, `GET /public/teachers`, `GET /public/teachers/{id}`, `GET /public/reviews`, `POST /public/leads`, `POST /public/reviews` (с модерацией) |
+| Филиалы | `GET/POST /branches`, `GET/PATCH /branches/{id}`, `POST /branches/{id}/close`, `POST /branches/{id}/reopen`, `GET/POST /branches/{id}/staff`, `PATCH /staff-access/{id}` |
+| Пользователи | `GET/POST /admin/users`, `PATCH /admin/users/{id}` (роли в пределах прав), `GET /admin/users/{id}/export`, `POST /admin/users/{id}/anonymize` |
+| Курсы и планы | `GET/POST /courses`, `GET/PATCH /courses/{id}`, `GET/POST /courses/{id}/plan-items`, `PATCH/DELETE /plan-items/{id}`, `POST /courses/{id}/plan-versions`, `GET/POST /courses/{id}/subscription-plans` |
+| Преподаватели | `GET/PATCH /teachers/{id}/profile` (редактирует сам), `POST /teachers/{id}/profile/publish` и `/unpublish` (завуч, админ, директор), `GET /teachers/{id}/rates`, `POST /teachers/{id}/rates` |
+| Группы | `GET/POST /groups`, `GET/PATCH /groups/{id}`, `POST /groups/{id}/status`, `POST/DELETE /groups/{id}/teachers`, `PUT /groups/{id}/academic-head`, `PUT /groups/{id}/schedule-slots`, `PATCH /groups/{id}/rate-coefficient` |
+| Зачисление | `GET/POST /groups/{id}/students`, `POST /groups/{id}/students/{student_id}/transfer`, `POST /groups/{id}/students/{student_id}/drop` |
+| Расписание | `GET /calendar`, `GET /calendar/feed/{token}.ics`, `POST /calendar/feed-token`, `GET /groups/{id}/lessons`, `POST /groups/{id}/lessons` (генерация), `PATCH /lessons/{id}`, `POST /lessons/{id}/reschedule`, `POST /lessons/{id}/cancel-by-school`, `POST /lessons/{id}/held`, `PUT /lessons/{id}/meeting-link`, `GET /lessons/{id}/reschedules` |
+| Запросы | `POST /lessons/{id}/change-requests` (студент), `POST /change-requests/{id}/decide` (завуч) |
+| Отработки | `GET /makeups/available-slots?attendance_id=`, `POST /makeups`, `POST /makeups/{id}/cancel`, `GET /makeups` (очередь завуча) |
+| Посещаемость | `GET /lessons/{id}/attendance`, `PUT /lessons/{id}/attendance` (bulk, `Idempotency-Key`), `POST /attendance/{id}/correct` |
+| Учебный контент | `GET/POST /groups/{id}/materials`, `POST /groups/{id}/materials/upload`, `GET /materials/{id}/download`, `GET/POST /groups/{id}/assignments`, `POST /assignments/{id}/submission`, `PATCH /submissions/{id}/grade`, `GET/POST /groups/{id}/quizzes`, `POST /quizzes/{id}/attempts`, `POST /quiz-attempts/{id}/submit` |
+| Финансы | `GET/POST /invoices`, `POST /invoices/{id}/cancel`, `POST /invoices/{id}/payments` (`Idempotency-Key`), `GET /students/{id}/subscriptions`, `GET /students/{id}/ledger`, `POST /subscriptions/{id}/adjust`, `GET /reports/debts` |
+| CRM | `GET/POST /leads`, `GET/PATCH /leads/{id}`, `POST /leads/{id}/assign`, `POST /leads/{id}/accept` (создаёт студента, зачисление, счёт), `POST /leads/{id}/reject` |
+| Компенсации | `GET/POST /manager-rules`, `GET /payroll/accruals`, `GET /payroll/periods`, `POST /payroll/periods/{id}/close`, `GET /payroll/periods/{id}/export` |
+| Модерация | `GET /moderation/queue`, `POST /reviews/{id}/moderate`, `POST /teacher-ratings/{id}/moderate` |
+| Отзывы и оценки | `GET/POST /courses/{id}/reviews` (студент), `GET/PUT /teachers/{id}/rating` (студент: своя оценка; видимость по роли), `GET /teachers/{id}/rating-summary` |
+| Родители | `GET/POST /guardian-links`, `POST /guardian-links/{id}/confirm` (студент), `DELETE /guardian-links/{id}` |
+| Уведомления | `GET /notifications`, `PATCH /notifications/preferences`, `POST /telegram/link-code`, `DELETE /telegram/link` |
+| Аналитика | `GET /analytics/branches/{id}`, `GET /analytics/groups/{id}`, `GET /analytics/students/{id}`, `GET /analytics/teachers/{id}`, `GET /analytics/overview` |
+| Устройства | `POST /devices` (регистрация FCM-токена), `DELETE /devices/{id}` |
+| Служебные | `GET /meta`, `GET /health` |
+
+Эндпоинты, указанные в таблице, проверяются через матрицу §3.3. Детальные схемы фиксируются в OpenAPI при реализации каждого модуля.
+
+---
+
+## 20. Аналитика и отчёты
+
+- **Филиал:** заполняемость групп, посещаемость, выручка по счетам и платежам, долги, конверсия лидов (`new → accepted`), средний рейтинг преподавателей, число активных студентов.
+- **Группа:** прогресс по плану (темы пройдены / всего), посещаемость, сдача заданий, результаты тестов, отработки.
+- **Студент:** посещаемость, оценки, баланс абонемента, история переводов.
+- **Преподаватель:** нагрузка (занятия, часы), начисления, средняя оценка (агрегат), посещаемость его групп.
+- **Общие параметры:** период `from`/`to`, часовой пояс `tz` (по умолчанию часовой пояс филиала), максимум 366 дней, не раньше 1970-01-01 и не в будущем; нарушения — `422 invalid_query`.
+- Доступ: по матрице §3.3. Отчёты по долгам и выручке — только директор и админ.
+
+---
+
+## 21. Мобильное приложение (Flutter)
+
+### 21.1 Цели и границы
+
+Первая версия — для студентов, родителей и преподавателей: расписание и календарь, онлайн-ссылки, отметки о посещении, отработки, материалы, задания и тесты, счета и платежи (просмотр), оценки и отзывы, уведомления. Завуч и директор используют web-кабинет. Офлайн-режим — только кэш последних просмотренных данных (расписание, оценки) на устройстве.
+
+### 21.2 Архитектура
+
+- **Слои:** `core` (HTTP-клиент `dio`, перехватчики авторизации и обновления токена, хранилище, push, тема, локализация) и `features` (экраны и состояния по модулям). Бизнес-логика на клиенте минимальна: правила живут на сервере.
+- **API-клиент** генерируется из OpenAPI (`openapi-generator`, dart-dio) в `lib/core/api/generated/`. Генерируемый код не редактируется вручную; обёртки — в `core/api/`.
+- **Авторизация:** access-токен в памяти, refresh — в `flutter_secure_storage`, `device_id` создаётся при первом запуске и хранится там же. Обновление токена — single-flight, при `401` без возможности обновления — выход на экран входа.
+- **Push:** FCM-токен регистрируется через `POST /devices` при входе и при его обновлении; push-сообщения содержат только `type` и `entity_id`, детали клиент загружает по API (без чувствительных данных в payload).
+- **Локализация:** ARB-файлы `app_ru.arb` и `app_en.arb`; строки в виджетах не захардкоживаются; даты и деньги форматируются через `intl` с учётом часового пояса филиала.
+- **Тема:** светлая и тёмная, следуют системным настройкам с возможностью переопределить.
+
+### 21.3 Совместимость и релизы
+
+- `GET /api/v1/meta` возвращает `min_app_version`. Клиент ниже минимальной версии показывает экран обновления и не выполняет запросов.
+- Версия приложения передаётся в заголовке `X-App-Version`; сервер отмечает её в `user_devices` и в логах.
+- Тесты: unit (бизнес-правила клиента), widget (ключевые экраны), интеграционные (вход, расписание, отметка посещения) на эмуляторе в CI.
+
+### 21.4 Экраны по ролям
+
+- **Студент:** главная (ближайшие занятия и онлайн-ссылки), расписание, курс и план (пройденные темы), материалы, задания и тесты, посещаемость, абонемент и счета, отработки (выбор слота), отзывы и оценка преподавателя, уведомления, профиль и устройства.
+- **Родитель:** список подопечных, расписание и посещаемость, счета и платежи, уведомления, подтверждение связи.
+- **Преподаватель:** свои занятия на сегодня и неделю, ссылка на онлайн, отметки посещаемости, проверка заданий, агрегированный рейтинг, профиль.
+
+---
+
+## 22. MCP-сервер (`/mcp`)
+
+- Streamable HTTP внутри FastAPI на официальном SDK `mcp` (`MCPServer` в `mcp` 2.x), `TransportSecuritySettings(enable_dns_rebinding_protection=False)` (сервис за Nginx).
+- Аутентификация по API-ключу (`Authorization: Bearer shub_...` или `X-API-Key`). Ошибки: `401` без ключа/с неверным, отозванным или просроченным ключом; `429` при превышении лимита `rl:apikey`.
+- Каждый инструмент проверяет scope и роль владельца ключа, переиспользует сервисы напрямую, пишет `mcp.tool_call` в аудит и метрики.
+- Создаваемые через MCP сущности помечаются `created_via = 'mcp'`.
+
+| Инструмент | Scope | Назначение |
+|---|---|---|
+| `list_courses` | `courses:read` | Курсы, видимые владельцу ключа |
+| `get_course` | `courses:read` | Курс с планом (темы) |
+| `list_groups` | `groups:read` | Группы по филиалу и статусу |
+| `get_schedule` | `schedule:read` | Занятия в периоде (по роли владельца) |
+| `reschedule_lesson` | `schedule:write` | Перенос одного занятия (завуч, директор, админ) |
+| `mark_attendance` | `attendance:write` | Отметки посещаемости (преподаватель, завуч) |
+| `list_debts` | `billing:read` | Долги по филиалу (директор, админ) |
+| `list_leads` | `billing:read` | Лиды менеджера или филиала |
+| `create_lead` | `courses:write` | Создание лида (менеджер) |
+| `list_moderation_queue` | `feedback:moderate` | Очередь модерации |
+| `moderate_review` | `feedback:moderate` | Одобрение или отклонение отзыва |
+| `get_analytics_report` | `analytics:read` | Отчёт по филиалу, группе, студенту или преподавателю |
+
+Инструменты, которые меняют деньги (платежи, списания), в MCP не выводятся в первой версии.
+
+---
+
+## 23. Наблюдаемость и эксплуатация
+
+### 23.1 Логи
+
+JSON-логи в `stderr` (`JsonLogFormatter`): `timestamp`, `level`, `service`, `logger`, `message`, `request_id`, `trace_id`, `span_id`, `exception`, безопасные `extra`. Access-лог `studyhub.access` без query, заголовков, тел и IP. Редакция секретов: `password`, `token`, `authorization`, `cookie`, `secret`, `api_key`, `plain_key`, `credential`, `shub_...`, `Bearer ...`, а также `phone`, `email`, `fcm_token`, `telegram` в строках.
+
+### 23.2 Метрики (Prometheus, `GET /metrics` только внутри сети)
+
+| Метрика | Метки | Назначение |
+|---|---|---|
+| `studyhub_http_requests_total` | `method`, `route`, `status` | Запросы |
+| `studyhub_http_request_duration_seconds` | `method`, `route` | Латентность |
+| `studyhub_lessons_rescheduled_total` | `initiated_by_role` | Переносы |
+| `studyhub_makeups_total` | `result` (`booked`, `attended`, `missed`, `cancelled`) | Отработки |
+| `studyhub_payments_total` | `method` | Платежи (количество) |
+| `studyhub_notifications_total` | `channel`, `result` | Доставка уведомлений |
+| `studyhub_outbox_lag_seconds` | — | Задержка outbox |
+| `studyhub_rate_limit_exceeded_total` | `scope` | Отказы `429` |
+| `studyhub_cache_requests_total` | `cache`, `result` | Кэш каталога |
+| `studyhub_mcp_tool_calls_total` | `tool`, `status` | MCP |
+| `studyhub_background_errors_total` | `task` | Фоновые задачи |
+
+Метки — только низкой кардинальности (шаблоны маршрутов, статусы, роли, каналы). Идентификаторы, телефоны, email и суммы в метки не выводятся.
+
+### 23.3 Трейсинг и ошибки
+
+- OpenTelemetry (`OTEL_ENABLED`): FastAPI, SQLAlchemy, Redis, HTTPX → OTLP → Tempo. `trace_id` в логах.
+- Sentry или GlitchTip (`SENTRY_DSN`, опционально), `send_default_pii=False`, без тел запросов; web и mobile (`sentry_flutter`, опционально).
+
+### 23.4 Retention
+
+| Данные | Срок |
+|---|---|
+| Логи (Loki) | 7 дней |
+| Трейсы (Tempo) | 7 дней |
+| Метрики (Prometheus) | 15 дней |
+| Аудит в логах | 7 дней (долгосрочный аудит — в таблицах финансов и через отдельный sink при необходимости) |
+| Outbox уведомлений | 30 дней после доставки |
+| Лиды `rejected` / `lost` | `LEAD_RETENTION_DAYS` (по умолчанию 365), затем обезличивание |
+| Финансовые записи | Без автоудаления (бухгалтерский срок), удаление только обезличиванием ПД |
+
+### 23.5 Мониторинг и алерты
+
+Стек `docker-compose.monitoring.yml`: Prometheus, Alertmanager, Loki, Promtail, Tempo, Grafana (только `127.0.0.1`), `node_exporter`, `postgres_exporter`, `redis_exporter`, `blackbox_exporter`. Дашборды: HTTP и API, отработки и переносы, финансы (платежи, долги), уведомления и outbox, инфраструктура. Алерты: backend down, PostgreSQL/Redis down, 5xx > 1 %, p95 latency, всплеск `429`, рост задержки outbox, ошибки доставки уведомлений > порога, TLS < 14 дней, диск > 85 %, eviction Redis, отсутствие онлайн-ссылки за `meeting_link_lead_minutes` (агрегированный счётчик).
+
+---
+
+## 24. Конфигурация (`.env`)
+
+Все настраиваемые параметры — в `Settings`; в коде доступны через `settings.<поле>`. Ниже — полный перечень первой версии (значения по умолчанию в скобках).
 
 ```env
 # Приложение
 APP_NAME=StudyHub
-ENVIRONMENT=development           # development | production
-LOG_LEVEL=INFO                    # DEBUG | INFO | WARNING | ERROR
-BASE_URL=http://localhost:8080    # Публичный URL сервиса
+ENVIRONMENT=development            # development | production
+LOG_LEVEL=INFO
+BASE_URL=http://localhost:8080
 CORS_ORIGINS=http://localhost:5173,http://localhost:8080
+DEFAULT_LOCALE=ru
+SUPPORTED_LOCALES=ru,en
 
-# Секреты и параметры JWT / API-ключей (в продакшене сгенерируйте криптостойкие значения;
-# значения change-me... и studyhub отклоняются production-валидацией backend)
+# Секреты (production-валидация отклоняет заглушки и короткие значения)
 JWT_SECRET_KEY=change-me-super-secret-jwt-key
 JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=15
@@ -908,31 +896,48 @@ API_KEY_RANDOM_PART_LENGTH=32
 API_KEY_DISPLAY_LENGTH=12
 API_KEY_LAST_USED_THROTTLE_SECONDS=60
 IP_HASH_SALT=change-me-random-salt-for-ip-hashing
+FIELD_ENCRYPTION_KEY=                # обязателен в production, Fernet-ключ
 PASSWORD_HASH_MAX_WORKERS=4
 
 # База данных и Redis
 DATABASE_URL=postgresql+asyncpg://studyhub:studyhub@db:5432/studyhub
 REDIS_URL=redis://redis:6379/0
-# В production POSTGRES_PASSWORD обязателен (пустое значение разрешено только для dev)
-POSTGRES_PASSWORD=
+POSTGRES_PASSWORD=                   # обязателен в production
 
-# Файловое хранилище
+# Файлы
 UPLOAD_DIR=/data/uploads
 MATERIAL_MAX_FILE_SIZE_MB=20
 SUBMISSION_MAX_FILE_SIZE_MB=20
 
-# Оценки преподавателей
+# Доменные правила
 TEACHER_RATING_MIN_COUNT=5
+ATTENDANCE_EDIT_WINDOW_HOURS=72
+MAKEUP_CANCEL_HOURS=2
+LEAD_RETENTION_DAYS=365
+DEFAULT_MEETING_LINK_LEAD_MINUTES=30
+CALENDAR_TOKEN_TTL_DAYS=365
 
-# Кэширование каталога и лимиты аналитики
+# Уведомления
+FCM_CREDENTIALS_PATH=                # путь к JSON сервисного аккаунта Firebase
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=noreply@example.com
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_BOT_USERNAME=
+NOTIFICATION_MAX_ATTEMPTS=8
+REMINDER_BEFORE_MINUTES=60
+
+# Кэш и лимиты
 CATALOG_CACHE_TTL_SECONDS=60
 ANALYTICS_MAX_RANGE_DAYS=366
-
-# Rate limiting (Redis): число запросов и окно в секундах
 PUBLIC_RATE_LIMIT=120
 PUBLIC_RATE_WINDOW_SECONDS=60
 AUTH_RATE_LIMIT=10
 AUTH_RATE_WINDOW_SECONDS=60
+USER_RATE_LIMIT=300
+USER_RATE_WINDOW_SECONDS=60
 API_KEY_RATE_LIMIT=120
 API_KEY_RATE_WINDOW_SECONDS=60
 API_KEY_CREATE_RATE_LIMIT=10
@@ -941,436 +946,190 @@ UPLOAD_RATE_LIMIT=30
 UPLOAD_RATE_WINDOW_SECONDS=3600
 QUIZ_START_RATE_LIMIT=20
 QUIZ_START_RATE_WINDOW_SECONDS=3600
-GUARDIAN_REQUEST_RATE_LIMIT=10
-GUARDIAN_REQUEST_RATE_WINDOW_SECONDS=3600
+REQUEST_RATE_LIMIT=10
+REQUEST_RATE_WINDOW_SECONDS=3600
+MAKEUP_RATE_LIMIT=10
+MAKEUP_RATE_WINDOW_SECONDS=86400
+LEAD_RATE_LIMIT=5
+LEAD_RATE_WINDOW_SECONDS=3600
+PASSWORD_ATTEMPT_LIMIT=10
+PASSWORD_ATTEMPT_WINDOW_SECONDS=600
 
-# Sentry / GlitchTip (пусто — отключено)
+# Мобильное приложение
+MIN_APP_VERSION_ANDROID=1.0.0
+MIN_APP_VERSION_IOS=1.0.0
+
+# Наблюдаемость
 SENTRY_DSN=
 SENTRY_RELEASE=studyhub-backend@0.1.0
 SENTRY_TRACES_SAMPLE_RATE=0
-
-# OpenTelemetry / Tempo
 OTEL_ENABLED=false
 OTEL_SERVICE_NAME=studyhub-backend
 OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318/v1/traces
 OTEL_TRACES_SAMPLE_RATIO=1.0
 
-# Мониторинг (docker-compose.monitoring.yml)
+# Мониторинг
 GRAFANA_ADMIN_USER=admin
-GRAFANA_ADMIN_PASSWORD=            # обязателен для запуска Grafana; не change-me...
+GRAFANA_ADMIN_PASSWORD=
 GRAFANA_PORT=3000
 ALERT_WEBHOOK_URL=
 
-# Docker-сеть Nginx → backend (меняйте парой при конфликте подсети)
+# Сеть Nginx → backend
 # STUDYHUB_EDGE_SUBNET=172.31.250.0/24
 # STUDYHUB_NGINX_EDGE_IP=172.31.250.10
 
-# Фронтенд (при сборке)
+# Фронтенд (сборка)
 VITE_API_BASE_URL=
 VITE_SENTRY_DSN=
 VITE_SENTRY_ENVIRONMENT=development
 VITE_SENTRY_TRACES_SAMPLE_RATE=0
 ```
 
----
-
-## 9. Поэтапный план разработки
-
-Каждый этап самодостаточен и содержит **цель**, **задачи** и **критерии готовности (DoD)**. До перехода к следующему этапу все проверки (включая `ruff`, `mypy`, `radon`, `pytest`, `npm run typecheck`, `npm run build` для затронутых частей) должны быть зелёными.
+Для мобильного клиента конфигурация задаётся через `--dart-define` (`API_BASE_URL`, `SENTRY_DSN`, `ENV`) и не содержит секретов.
 
 ---
 
-### Этап 0 — Инициализация репозитория и инфраструктурный скелет
+## 25. Поэтапный план разработки
 
-**Цель:** запускаемый пустой стек FastAPI + Vue 3 + PostgreSQL + Redis + файловое хранилище через Docker Compose.
-- **Задачи:**
-  1. Создать `.gitignore`, `.env.example` (по §8), `backend/pyproject.toml` (зависимости, `ruff`, `mypy`, `pytest`, `radon`), `backend/Dockerfile`, `frontend/Dockerfile`.
-  2. Поднять минимальное FastAPI-приложение (`app/main.py`, `app/core/config.py`, `app/core/database.py`, `app/core/redis.py`, `app/core/files.py`, `app/api/v1/health.py`) с проверками `db`, `redis`, `storage`.
-  3. Инициализировать Vue 3 + TypeScript + Vite + Tailwind CSS в `frontend/` (тёмная тема через class-стратегию).
-  4. Настроить `docker-compose.yml` (`db`, `redis`, `backend`, `frontend`, `nginx`, volume для `./data/uploads`), `nginx/nginx.conf`; пробросить Postgres на `127.0.0.1:15432` и Redis на `127.0.0.1:16379` для локальных тестов.
-  5. Настроить Alembic (`alembic.ini`, асинхронный `alembic/env.py`, импорт `app.models`).
-- **DoD:**
-  - `docker compose up --build` запускается без ошибок; `GET http://localhost:8080/health` → `200` с `db: "ok"`, `redis: "ok"`, `storage: "ok"`.
-  - Фронтенд открывается по `http://localhost:8080`.
-  - `pytest` проходит на `test_health.py`; `ruff check`, `mypy`, `radon cc app -s -n C` чисты.
+Каждый этап содержит **задачи** и **критерии готовности (DoD)**. Все проверки затронутой части (ruff, mypy, radon, pytest, `npm run typecheck`, `npm run build`, `flutter analyze`, `flutter test`) должны быть зелёными перед переходом дальше.
 
----
+### Этап 0 — Инфраструктурный скелет
+- **Задачи:** `pyproject.toml` (ruff, mypy, pytest, radon), `Dockerfile` backend/frontend, `docker-compose.yml` (db, redis, backend, frontend, nginx, volume `./data/uploads`), `nginx/nginx.conf`, Alembic (асинхронный `env.py`), FastAPI-скелет с `GET /health` (db, redis, storage), Vue-скелет с Tailwind, `mobile/` — Flutter-скелет с `flutter create`.
+- **DoD:** `docker compose up --build` поднимает стек; `GET http://localhost:8080/health` → `200` с `db`, `redis`, `storage` = `ok`; `pytest` на `test_health.py`; фронтенд открывается на `:8080`; `flutter analyze` чисто.
 
-### Этап 1 — Модели БД, миграции и ядро безопасности
+### Этап 1 — Модели, миграции и ядро безопасности
+- **Задачи:** модели всех таблиц модулей `identity`, `organization`, `catalog`, `groups`, `schedule`, `attendance`, `learning`, `billing`, `compensation`, `crm`, `feedback`, `notifications` (§18); миграции — по одной таблице, в порядке внешних ключей; `core/security.py` (Argon2id sync/async, dummy-хэш, JWT access/refresh с `fam` и `did`, API-ключи `shub_` и SHA-256, солёный хэш IP, шифрование полей `FIELD_ENCRYPTION_KEY`); `core/exceptions.py` и единый формат ошибок; `core/reserved.py` (slug, URL, пароль, MIME whitelist); `core/files.py`.
+- **DoD:** `alembic upgrade head`, пошаговый `downgrade -1` и `downgrade base` работают; юнит-тесты на Argon2id, JWT, API-ключи, хэш IP, шифрование полей, валидацию slug/URL/файлов.
 
-**Цель:** полная схема PostgreSQL и базовые криптографические, файловые и валидационные примитивы.
-- **Задачи:**
-  1. Реализовать все 14 ORM-моделей из §4 с индексами и ограничениями (включая функциональный уникальный индекс на `lower(slug)`).
-  2. Создать **14 отдельных последовательных миграций Alembic** (`0001`–`0014`, по одной таблице, в порядке зависимостей из §4).
-  3. Реализовать `app/core/security.py`: синхронные и асинхронные (через ограниченный `ThreadPoolExecutor`) Argon2id-функции, dummy-хэш, выпуск/декодирование access/refresh JWT с `fam`, генерацию API-ключей `shub_...` и SHA-256, солёный хэш IP.
-  4. Реализовать `app/core/reserved.py`: валидацию slug и зарезервированных slug, URL-валидацию (http/https, длина, порт, самоссылки), проверку пароля, whitelist MIME-типов и расширений.
-  5. Реализовать `app/core/files.py`: сохранение/удаление/поиск файлов в `UPLOAD_DIR` по случайному ключу с защитой от path traversal и санитизацией имени.
-  6. Реализовать иерархию исключений `app/core/exceptions.py`, единый JSON-формат ошибок и `register_exception_handlers` в `app/core/utils.py`.
-- **DoD:**
-  - В `alembic/versions/` ровно 14 миграций; `alembic upgrade head`, пошаговый `alembic downgrade -1`, полный `alembic downgrade base` и `alembic upgrade head` работают чисто.
-  - Юнит-тесты покрывают Argon2id (sync/async, dummy), JWT (access/refresh/fam, истечение), API-ключи, хэш IP, slug/URL/файлы, исключения и единый формат ошибок.
+### Этап 2 — Аутентификация, устройства и rate limiting
+- **Задачи:** `core/rate_limit.py` (Lua, заголовки, `429`, `Retry-After`); `auth` для web (cookie) и mobile (тело, `device_id`); ротация, семейства, reuse detection; `user_devices` с отзывом; `GET /meta`; CLI `create_admin` (`app/cli.py`); `require_auth(scope)` и `get_current_user` с проверкой роли.
+- **DoD:** цепочка `register → login → me → refresh (ротация) → reuse → logout` для web и mobile; смена пароля отзывает сессии; неверный пароль и неактивный аккаунт дают одинаковый `401`; тесты `429` и заголовков; CLI создаёт администратора.
 
----
+### Этап 3 — Филиалы и сотрудники
+- **Задачи:** `organization`: CRUD филиалов, `staff_branch_access` (view/manage, `is_remote`), `has_all_branches`, `resolve_visible_branches`; закрытие с датой (`closes_at`), проверка блокировки `branch_has_active_resources` при установке и в момент даты (фоновая задача), повторная проверка и уведомление; открытие; `branch_features`; управление пользователями в пределах прав (`/admin/users`), защита последнего `admin`.
+- **DoD:** тесты видимости по филиалам (чужой → `404`); закрытие блокируется при активных группах и преподавателях (`409`); в момент `closes_at` без активных ресурсов закрытие применяется, с ресурсами — не применяется и уходит уведомление; директор не управляет чужим филиалом; нельзя деактивировать последнего администратора.
 
-### Этап 2 — Rate limiter, аутентификация JWT и управление пользователями
+### Этап 4 — Курсы, планы и публичный каталог
+- **Задачи:** `catalog`: курсы с `delivery`, `allowed_start_times`, `meeting_link_lead_minutes`, переводы, `course_plan_items` и версии плана; тарифы `subscription_plans`; `teacher_profiles` с публикацией только завучем, админом и директором; `public`-эндпоинты каталога, ближайших наборов, преподавателей и филиалов с whitelist-DTO и кэшем `catalog:public:version`; заявки лидов (`POST /public/leads`) с лимитом.
+- **DoD:** публичные ответы не содержат ставок, контактов и нагрузки; курс без `is_public` не виден; группа в закрытом филиале не попадает в «Ближайшие наборы»; публикацию профиля преподавателем отклоняет `403`; кэш сбрасывается при изменении; тесты на строгий порядок тем плана.
 
-**Цель:** полный жизненный цикл аккаунта, роли и bootstrap администратора.
-- **Задачи:**
-  1. Реализовать `app/core/rate_limit.py` (атомарный Lua-скрипт, заголовки `X-RateLimit-*`, `429` + `Retry-After`).
-  2. Реализовать `app/services/auth_service.py` и `app/api/v1/auth.py`: `register` (только `student`, `extra="forbid"`), `login` (dummy-хэш, единый ответ для неверных данных/неактивного аккаунта), `refresh` с ротацией и семействами, `logout`, `me`, `PATCH /auth/me`.
-  3. Настроить refresh cookie (`httpOnly`, `SameSite=Lax`, `Secure` в production, путь `/api/v1/auth`).
-  4. Реализовать `app/cli.py` с командой `create_admin` (bootstrap первого администратора).
-  5. Реализовать `app/services/user_service.py` и `app/api/v1/users.py` (`/admin/users`: список, создание, изменение; защита последнего активного администратора).
-  6. Реализовать `app/api/deps.py`: `get_current_user` (JWT), `require_role`, базовые зависимости ролей.
-- **DoD:**
-  - Интеграционные тесты: `register → login → me → refresh (ротация) → повтор старого refresh (reuse-детект) → logout`; независимые сессии не отзывают друг друга при reuse; неактивный аккаунт и неверный пароль дают одинаковый публичный `401`.
-  - Администратор создаётся CLI; `admin` управляет пользователями, обычный пользователь получает `403`; нельзя деактивировать последнего администратора.
-  - Тест лимитера: `429`, `Retry-After` и заголовки `X-RateLimit-*`.
+### Этап 5 — Группы, зачисление и переводы
+- **Задачи:** `groups`: статусы и переходы, вместимость, `rate_coefficient`, `academic_head_id`, `group_schedule_slots`, `group_teachers`; назначение только в открытые филиалы; зачисление (`group_full`, одна активная запись в курсе на филиал); перевод студента между филиалами (одна транзакция, `transferred`, сохранение истории); исключение `dropped`.
+- **DoD:** переход `recruiting → active` требует преподавателя и плана; переполнение → `409`; перевод сохраняет абонемент и историю; студент не может быть активен в двух филиалах; тесты завуча (видит только свои группы).
 
----
+### Этап 6 — Занятия, переносы, онлайн-ссылки и календарь
+- **Задачи:** генерация занятий по шаблону и плану в часовом поясе филиала (с учётом перехода на летнее время); `lessons` со статусами; перенос одного занятия с историей (`lesson_reschedules`) и проверкой конфликтов; отмена школой без сдвига тем; `lesson_change_requests`; онлайн-ссылки и проверка срока публикации; строгий порядок тем при проведении; `GET /calendar` по ролям; iCal-подписка по токену.
+- **DoD:** перенос не меняет другие занятия и порядок тем; проведение не той темы → `409 plan_order_violation`; онлайн-курс без ссылки за `meeting_link_lead_minutes` вызывает уведомление; календарь студента, преподавателя, родителя и завуча возвращает только их данные; iCal читается сторонним клиентом.
 
-### Этап 3 — Курсы, участники и публичный каталог
+### Этап 7 — Посещаемость и отработки
+- **Задачи:** `attendance` (bulk upsert, `Idempotency-Key`, окно исправления); отработки: выбор слота по теме плана, филиалу, вместимости и пересечениям; статусы `booked/attended/missed/cancelled`; лимит на создание; отмена не позднее `MAKEUP_CANCEL_HOURS`; очередь отработок для завуча.
+- **DoD:** одна отработка на один пропуск (UNIQUE); слот другой темы отклоняется; отработка не списывает абонемент; отработка в закрытом филиале недоступна; повтор bulk-отметки с тем же ключом не создаёт дубликатов.
 
-**Цель:** CRUD курсов, членство, самостоятельная запись студентов и публичный каталог с кэшем.
-- **Задачи:**
-  1. Реализовать `app/services/course_service.py`: создание курса (владелец автоматически участник-`teacher`), slug-генерация/валидация/уникальность, изменение, удаление, ролевой список, проверки доступа (владелец/участник-преподаватель/админ/студент).
-  2. Реализовать участников: добавление по email с проверкой соответствия роли, исключение (`status='removed'`), самостоятельная запись на `published`+`public` курс.
-  3. Реализовать публичный каталог (`app/api/v1/public_courses.py`) с поиском, пагинацией, rate limit `rl:public` и версионируемым кэшем в Redis (инвалидация при изменении/публикации/удалении курса).
-  4. Добавить аудит событий `course.create/update/delete`, `member.add/remove`.
-  5. Проставить `created_via` по способу создания: `web` для JWT, `api_key`/`mcp` — параметр сервиса, подключаемый на этапах 10–11.
-- **DoD:**
-  - Тесты ролевого доступа: студент не создаёт/не меняет/не удаляет курсы (`403`), преподаватель управляет только своими (`404` на чужие), админ — всеми; чужие/недоступные курсы → `404`.
-  - Slug уникален без учёта регистра, зарезервированные и невалидные slug отклоняются; конфликт → `409`.
-  - Публичный каталог показывает только `published`+`public`, не раскрывает материалы; повторный запрос обслуживается из кэша, публикация/изменение/удаление инвалидируют кэш.
-  - Аудит-события курсов и участников пишутся без секретов/PII.
+### Этап 8 — Учебный контент: материалы, задания, тесты
+- **Задачи:** `learning`: модули, материалы (text/link/file), загрузка и выдача файлов, задания и сдачи (`due_at`, `allow_late`, перезапись до оценки), оценивание `0..max_score`, тесты (три типа вопросов, таймер на сервере, `expired`, окно доступности, скрытие правильных ответов).
+- **DoD:** посторонний студент получает `404`; родитель не видит материалы и сдачи; файлы недоступны без авторизации; автопроверка всех типов; тесты на `deadline_passed`, `already_graded`, `attempt_expired`.
 
----
+### Этап 9 — Финансы: счета, абонементы, списания и долги
+- **Задачи:** `invoices`, `payments` (частичная оплата, `Idempotency-Key`), `subscriptions`, `subscription_ledger` (append-only); списание при отметке (`present`, `late`, `absent`), исключение `excused`, отработок и отменённых занятий; защита от двойного списания; компенсация исправлений; `subscription.low` и `exhausted`; отчёт по долгам; возвраты.
+- **DoD:** одно списание на пару «студент — занятие»; исправление отметки создаёт компенсирующую запись; перенос и уважительная причина не списывают; платёж подтверждает счёт; отчёт по долгам по филиалу.
 
-### Этап 4 — Учебные модули и материалы
+### Этап 10 — Ставки, лиды и менеджерские начисления
+- **Задачи:** `teacher_rates` и приоритет курс → базовая; начисление за `held` с `rate_coefficient`; не начислять за школьную отмену и перенос; `leads` (воронка, назначение round-robin, шифрование телефона, обезличивание по `LEAD_RETENTION_DAYS`); `manager_rules`: фикс за принятого, процент от первого платежа (bp), бонус за удержание через `retention_months`; сторно при возврате; `payroll_periods` и закрытие периода; выгрузка ведомости.
+- **DoD:** расчёт по каждому правилу покрыт тестами; коэффициент `0.70` даёт верную сумму; возврат сторнирует начисление; закрытый период не меняется; менеджер видит только своих лидов и начисления.
 
-**Цель:** структура курса и материалы трёх типов с безопасной загрузкой и выдачей файлов.
-- **Задачи:**
-  1. Реализовать `app/services/material_service.py`: CRUD модулей (порядок `position`, удаление с `module_id=NULL` у материалов/заданий/тестов), материалы `text`/`link`/`file`, согласованность полей по типу.
-  2. Реализовать загрузку файлов `POST /api/v1/courses/{course_id}/materials/upload` с multipart, проверкой whitelist MIME/расширения и размера, санитизацией имени, rate limit `rl:upload`, сохранением в `UPLOAD_DIR/materials/`.
-  3. Реализовать авторизованное скачивание файлов (`GET /api/v1/materials/{material_id}/download`) с проверкой членства и заголовками безопасности; удаление материала/курса удаляет файл best-effort.
-  4. Добавить аудит `material.create/upload/update/delete`.
-- **DoD:**
-  - Студент зачисленного курса читает материалы и скачивает файлы; посторонний пользователь получает `404`; гость — `401`.
-  - Загрузка запрещённого типа/слишком большого файла отклоняется (`422`/`413`); имя файла не содержит путей и управляющих символов; скачивание доступно только через эндпоинт (нет публичной статики).
-  - Удаление материала/курса удаляет файл; тесты покрывают `text`/`link`/`file`, модули и порядок.
+### Этап 11 — Отзывы, оценки и модерация
+- **Задачи:** `reviews` о курсах и `teacher_ratings` (одна оценка на пару, редактирование студентом, сохранение оценки после исключения); модерация (`/moderation/queue`, решение с причиной, аудит без текстов); публичная средняя при `TEACHER_RATING_MIN_COUNT`; видимость автора по роли (преподаватель — только агрегаты).
+- **DoD:** отзыв не публикуется без `approved`; оценка себе отклоняется; преподаватель не видит имён в агрегатах; публичная средняя скрыта до минимума; аудит модерации без текста и имён.
 
----
+### Этап 12 — Уведомления
+- **Задачи:** `outbox_events` (запись в той же транзакции), воркер доставки с повторами и статусом `failed`; каналы push (FCM), email (SMTP), Telegram (привязка одноразовым кодом); предпочтения и обязательные уведомления; планировщик напоминаний `lesson.reminder`; шаблоны `ru`/`en`; метрики доставки.
+- **DoD:** событие переноса доходит до push, email и Telegram в соответствии с предпочтениями; обязательные уведомления нельзя отключить; повторные попытки и `failed` работают; напоминание отправляется за `REMINDER_BEFORE_MINUTES`.
 
-### Этап 5 — Задания, сдачи и оценивание
+### Этап 13 — Аналитика и отчёты
+- **Задачи:** агрегаты по филиалу, группе, студенту, преподавателю и обзор; периоды с `tz` и ограничением 366 дней; доступ по матрице §3.3; отчёты по долгам и выручке только для директора и админа.
+- **DoD:** тесты корректности агрегатов на подготовленных данных; граничные периоды и пустые выборки; чужие данные недоступны (`404`).
 
-**Цель:** полный цикл «задание → сдача → проверка».
-- **Задачи:**
-  1. Реализовать `app/services/assignment_service.py`: CRUD заданий преподавателем/админом курса, выдача заданий участникам, проверка `due_at`/`allow_late`/`max_score`.
-  2. Реализовать сдачи: студент сдаёт текст и/или файл (`multipart` или JSON), повторная сдача до оценивания; при просрочке `deadline_passed` (`409`) или `is_late=true`; оценённая сдача не перезаписывается (`409`); хранение файлов в `UPLOAD_DIR/submissions/`.
-  3. Реализовать проверку: список сдач задания, оценивание `score` в диапазоне `0..max_score`, `feedback`, `graded_by`/`graded_at`, скачивание файла сдачи по правам.
-  4. Добавить аудит `assignment.create/update/delete`, `submission.submit/grade`.
-- **DoD:**
-  - Студент видит и сдаёт только задания своих курсов; чужие сдачи/задания → `404`; преподаватель проверяет только свои курсы.
-  - Просрочка без `allow_late` → `409`; с `allow_late` → `is_late=true`; оценка вне диапазона → `422`; повторная сдача после оценки → `409`.
-  - Файлы сдач недоступны посторонним и удаляются при удалении задания/курса; аудит без содержимого работ.
+### Этап 14 — Web: база, публичный сайт и вход
+- **Задачи:** Vue Router, Pinia (`auth`, `ui`), `vue-i18n` (RU/EN), тема; `src/api/client.ts` (axios, `withCredentials`, access в памяти, single-flight refresh); публичные страницы (главная, каталог курсов, карточка курса, ближайшие наборы, преподаватели, филиалы, отзывы, форма заявки); вход и регистрация; защита маршрутов по ролям; `ForbiddenView`, `NotFoundView`.
+- **DoD:** `npm run typecheck` и `npm run build` без ошибок; гость видит только публичные данные; заявка создаёт лид; RU/EN переключаются без перезагрузки; сессия восстанавливается по refresh.
+
+### Этап 15 — Web: кабинеты по ролям
+- **Задачи:** админ (пользователи, филиалы, закрытие, ставки, финансы, модерация, аналитика), директор (сотрудники филиала, группы, финансы и долги), завуч (группы, переносы, отработки, отметки, онлайн-ссылки, публикация преподавателей), преподаватель (занятия, посещаемость, задания, тесты, свой профиль, агрегаты), менеджер (лиды, отзывы на модерации, свои начисления), студент и родитель (расписание, календарь, абонемент и счета, отзывы и оценка преподавателя, материалы, задания, тесты, подопечные). Ленивая загрузка тяжёлых маршрутов (аналитика, Chart.js).
+- **DoD:** каждый маршрут доступен только по матрице §3.3; нет захардкоженных строк; адаптивность на мобильной ширине; smoke в браузере по каждой роли.
+
+### Этап 16 — Flutter: каркас и вход
+- **Задачи:** `core/` (`dio` с перехватчиками, refresh-single-flight, `flutter_secure_storage`, `device_id`), генерация клиента из OpenAPI, навигация `go_router`, темы, ARB RU/EN, экран обновления при `min_app_version`, вход, регистрация студента, регистрация устройства и FCM-токена.
+- **DoD:** `flutter analyze` и `flutter test` чисто; вход и восстановление сессии на эмуляторе; при `401` без обновления — выход на экран входа; токены не попадают в логи.
+
+### Этап 17 — Flutter: функции студента, родителя и преподавателя
+- **Задачи:** расписание и календарь, онлайн-ссылки, курс с пройденными темами, материалы, задания и тесты, посещаемость, абонемент и счета, выбор слота отработки, отзывы и оценка преподавателя, уведомления; родитель — подопечные, расписание, посещаемость, счета; преподаватель — занятия, отметки, проверка заданий, агрегаты.
+- **DoD:** ключевые сценарии покрыты интеграционными тестами на эмуляторе; push открывает нужный экран; локализация без захардкоженных строк; офлайн-кэш расписания и оценок работает при отсутствии сети.
+
+### Этап 18 — Наблюдаемость: логи, request ID, метрики
+- **Задачи:** `JsonLogFormatter`, редакция секретов и ПД, `RequestContextMiddleware` (`X-Request-ID`, access-лог), метрики §23.2, Nginx JSON-логи с `$request_id`, `location = /metrics { return 404; }`, ротация Docker-логов.
+- **DoD:** `X-Request-ID` в ответах и логах Nginx/backend совпадает; секреты и ПД не попадают в логи; `/metrics` недоступен снаружи; тесты `test_observability.py`.
+
+### Этап 19 — Мониторинг, трейсинг, Sentry, аудит
+- **Задачи:** `docker-compose.monitoring.yml` и конфиги (§23.5); дашборды и алерты с проверкой срабатывания; OpenTelemetry → Tempo; Sentry/GlitchTip для backend, web и (опционально) Flutter; `core/audit.py` и подключение всех событий §17; retention-политика.
+- **DoD:** все scrape-таргеты `up`; тестовый алерт доставлен; трейсы видны в Tempo; аудит пишется по всем событиям без секретов и ПД; конфиги мониторинга валидны (`promtool`, `amtool`, `loki -verify-config`).
+
+### Этап 20 — API-ключи и MCP
+- **Задачи:** `api_keys` с scopes и ролью владельца; `/api-keys` (только JWT); `require_auth` для всех доменных эндпоинтов; `created_via`; MCP-сервер с инструментами §22 и middleware ключа; метрики и аудит MCP.
+- **DoD:** тесты всех scopes (`403`), отозванного и просроченного ключа (`401`), лимита (`429`); MCP-клиент проходит полный сценарий (список курсов, перенос занятия, отметка, очередь модерации); денежные инструменты не выводятся.
+
+### Этап 21 — Продакшен, CI и документация
+- **Задачи:** `nginx.prod.conf` (TLS, HTTP→HTTPS, ACME, HSTS, security-заголовки, кэш `/assets`, `no-store` для API); `docker-compose.prod.yml` (`restart: always`, healthcheck, non-root, `no-new-privileges`, volumes, сеть `edge`, `${POSTGRES_PASSWORD:?}`); production-валидация секретов и тесты; `.github/workflows/ci.yml` (backend, frontend, mobile, docker); `README.md` на русском; сборка Flutter-релизов (Android, iOS) в CI.
+- **DoD:** все проверки зелёные; `docker compose -f docker-compose.prod.yml config` валиден; прод-стек поднят с самоподписанным сертификатом; smoke через HTTPS подтверждает роли, публичный сайт, файлы, API-ключи, MCP, мобильный вход; smoke-данные очищены.
 
 ---
 
-### Этап 6 — Расписание занятий и посещаемость
+## 26. Чек-лист приёмки
 
-**Цель:** управление занятиями и отметками посещаемости с ролевым доступом.
-- **Задачи:**
-  1. Реализовать `app/services/schedule_service.py`: CRUD занятий преподавателем/админом курса, валидация времени и полей формата (`offline`/`online`), проверка `teacher_id`.
-  2. Реализовать ролевую выдачу расписания (`GET /api/v1/schedule`) для студента, преподавателя, родителя (по активным связям), админа с ограничением диапазона дат.
-  3. Реализовать bulk-отметку посещаемости (`PUT /lessons/{id}/attendance`) с проверкой активных студентов курса и комментариев; чтение отметок преподавателем/админом.
-  4. Добавить аудит `lesson.create/update/delete`, `attendance.mark`.
-- **DoD:**
-  - Тесты CRUD занятий, валидации `ends_at > starts_at` и форматов; расписание отдаёт корректные занятия для каждой роли; родитель не видит чужие курсы/занятия.
-  - Bulk-отметка обновляет/создаёт записи, отклоняет не-студентов курса (`422`); удаление занятия каскадно удаляет посещаемость.
+**Филиалы и доступ**
+- [ ] Сотрудник видит и меняет только филиалы с нужным доступом; доступ админа ко всем филиалам — флагом.
+- [ ] Закрытие филиала блокируется при активных группах и преподавателях; в момент `closes_at` проверка повторяется.
+- [ ] Закрытый филиал не принимает группы, преподавателей, зачисления, переводы, лиды и отработки.
+- [ ] Студент активен в одном филиале; перевод сохраняет историю и абонемент.
 
----
+**Публичность**
+- [ ] Каждая публичная сущность имеет явный флаг; публичный вывод требует всех условий цепочки.
+- [ ] Публичные ответы строятся по whitelist-DTO и не содержат ставок, контактов и нагрузки.
+- [ ] Профиль преподавателя публикует только завуч, админ или директор.
+- [ ] Отзывы и текст оценок публикуются только после модерации.
 
-### Этап 7 — Тесты и квизы
+**Учебный процесс**
+- [ ] План курса проходится строго по порядку; проведение не той темы отклоняется.
+- [ ] Перенос меняет только одно занятие и не списывает абонемент.
+- [ ] Отработку студент выбирает сам, одна отработка на один пропуск, отработка не списывает абонемент.
+- [ ] Онлайн-курс требует ссылку за `meeting_link_lead_minutes` до старта.
+- [ ] Календарь выдаётся по роли; iCal работает по персональному токену.
 
-**Цель:** конструктор тестов, прохождение с серверным таймером и автопроверка.
-- **Задачи:**
-  1. Реализовать `app/services/quiz_service.py`: CRUD тестов и вопросов, валидация вопросов по типам, статусы `draft/published/archived`, окно доступности, лимит попыток, `passing_score`.
-  2. Реализовать старт попытки (`POST /quizzes/{id}/attempts`) с rate limit `rl:quiz:start`, проверками публикации/окна/лимита, возвратом вопросов без правильных ответов (с перемешиванием).
-  3. Реализовать завершение попытки: серверная проверка `expires_at`, автопроверка `single_choice`/`multiple_choice`/`short_text`, расчёт `score`/`passed`, статусы `completed`/`expired`.
-  4. Реализовать выдачу попыток преподавателю (с ответами студентов) и студенту (свои результаты); скрывать `correct_answer` от студентов всегда.
-  5. Добавить аудит `quiz.create/update/delete`, `quiz_attempt.start/submit`.
-- **DoD:**
-  - Тесты автопроверки всех типов, частичного/полного совпадения, `passed` при `passing_score`, исчерпания попыток (`409`), просроченной попытки (`expired`/`409`), окна доступности.
-  - Ответы студентам и в списках никогда не содержат `correct_answer`; чужие попытки недоступны (`404`); преподаватель видит попытки только своих курсов.
-  - Повторный старт при активной незавершённой попытке возвращает её же; rate limit старта работает.
+**Финансы и зарплата**
+- [ ] Деньги хранятся в минорных единицах; журнал абонемента append-only; одно списание на пару «студент — занятие».
+- [ ] Ставка преподавателя начисляется только за проведённое занятие, умножается на коэффициент группы.
+- [ ] Менеджерская ставка: фикс за принятого, процент от первого платежа, бонус за удержание; возврат сторнирует начисление.
 
----
+**Оценки и отзывы**
+- [ ] Оценить преподавателя может только студент с записью в его группе.
+- [ ] Преподаватель видит агрегаты без имён; завуч, директор и админ видят автора.
+- [ ] Публичная средняя появляется только при `TEACHER_RATING_MIN_COUNT` оценках.
 
-### Этап 8 — Связи «родитель/куратор — студент»
-
-**Цель:** безопасный механизм подтверждаемых связей и доступа родителя/куратора к данным подопечных.
-- **Задачи:**
-  1. Реализовать `app/services/guardian_service.py`: заявка родителя по email студента (rate limit `rl:guardian`), подтверждение студентом, отзыв любой стороной/админом, повторная заявка после `revoked`, список связей по роли.
-  2. Внедрить проверку активной связи в сервисы расписания и аналитики: родитель/куратор получает доступ к успеваемости, расписанию, посещаемости и сдачам (оценки) только подопечных при `status='active'`.
-  3. Исключить для роли `parent` доступ к материалам, файлам курса и чатам (их нет); проверить все существующие эндпоинты.
-  4. Добавить аудит `guardian.request/confirm/revoke`.
-- **DoD:**
-  - Тесты переходов `pending → active → revoked → pending`; повторная активная заявка → `409`; заявка на несуществующего студента → `404`.
-  - До подтверждения и после отзыва родитель получает `404` на данные подопечного; после подтверждения видит расписание, оценки и аналитику подопечного, но не материалы/файлы и не данные других студентов.
+**Безопасность и эксплуатация**
+- [ ] Пароли — Argon2id; API-ключи — SHA-256; refresh с ротацией и reuse detection для web и mobile.
+- [ ] Секреты, телефоны, email и IP не попадают в логи, метрики и аудит.
+- [ ] Миграции — по одной таблице; каждая откатывается независимо.
+- [ ] `ruff`, `mypy`, `radon`, `pytest`, `npm run typecheck`, `npm run build`, `flutter analyze`, `flutter test` — чисто.
 
 ---
 
-### Этап 9 — Аналитика и отчёты
+## 27. Допущения, требующие подтверждения
 
-**Цель:** агрегированные отчёты по курсу, студенту и обзор для администратора с корректными ролями и периодами.
-- **Задачи:**
-  1. Реализовать `app/services/analytics_service.py` и SQL-запросы в `app/services/utils.py`: агрегаты по заданиям/сдачам, посещаемости, попыткам тестов, разбивка по студентам.
-  2. Реализовать валидацию периода (`from`, `to`, `tz` через `ZoneInfo`, максимум 366 дней, не раньше 1970-01-01, не в будущем) с ошибкой `422 invalid_query`.
-  3. Реализовать эндпоинты §6.10 с проверкой прав: курс — преподаватель/админ; студент — сам, активный родитель/куратор, преподаватель его курсов, админ; обзор — только админ.
-  4. Покрыть тестами расчёты, таймзоны, граничные периоды и разграничение доступа.
-- **DoD:**
-  - Тесты подтверждают корректность всех агрегатов на подготовленных данных, заполнение нулями/пустыми списками и валидацию периода.
-  - Родитель без активной связи и посторонний студент получают `404`; преподаватель видит отчёт только своего курса; обзор доступен только админу.
-
----
-
-### Этап 10 — API-ключи и проверка прав по scopes
-
-**Цель:** полный жизненный цикл API-ключей и единая проверка прав для JWT и API-ключей.
-- **Задачи:**
-  1. Реализовать `app/services/api_key_service.py`: создание (`plain_key` один раз, `shub_...`, SHA-256 в БД, scopes, срок), список метаданных, отзыв, аутентификация (формат, хэш, `is_revoked`, `expires_at`, активность владельца), троттлинг `last_used_at`.
-  2. Реализовать `/api/v1/api-keys` (только JWT) с лимитом `rl:apikey:create`.
-  3. В `app/api/deps.py` реализовать `require_auth(scope)`/`authorize_api_key_request`: JWT проходит по роли; API-ключ проверяет scope, роль владельца и лимит `rl:apikey:{key_id}`, устанавливает `request.state.created_via="api_key"`.
-  4. Подключить проверки scopes ко всем доменным эндпоинтам (§6.3–§6.10), сохранив JWT-only для `/api-keys` и `/admin/users`.
-  5. При создании курса по API-ключу проставлять `created_via='api_key'`; добавить аудит `api_key.create/revoke`.
-- **DoD:**
-  - Открытый ключ и его хэш никогда не возвращаются повторно и не попадают в логи/БД в открытом виде.
-  - Тесты всех scopes: нехватка scope или запрет роли → `403`; отозванный/просроченный/неверный ключ → `401`; API-ключ не имеет доступа к `/api-keys` и `/admin/users`.
-  - Лимит `rl:apikey` работает (`429` + заголовки), `created_via` корректен для `web`/`api_key`.
-
----
-
-### Этап 11 — Встроенный MCP-сервер (`/mcp`)
-
-**Цель:** доступ ИИ-агентов к StudyHub через Streamable HTTP MCP внутри FastAPI.
-- **Задачи:**
-  1. Реализовать `app/mcp/auth.py`: ASGI-middleware проверки API-ключа (`X-API-Key`/`Authorization: Bearer shub_...`), `401` в едином JSON-формате, лимит `rl:apikey`, заголовки `X-RateLimit-*`, сохранение principal в `scope["state"]`.
-  2. Реализовать `app/mcp/server.py` на `MCPServer` с инструментами из §7.2, переиспользуя сервисы напрямую; проверять scopes и роль владельца в каждом инструменте.
-  3. Реализовать `app/mcp/metrics.py` (счётчик и длительность вызовов инструментов) и аудит `mcp.tool_call` без аргументов; проставлять `created_via='mcp'` для курсов.
-  4. Смонтировать MCP-приложение в `app/main.py` по `/mcp` после API-роутеров и связать `session_manager.run()` с lifespan; `TransportSecuritySettings(enable_dns_rebinding_protection=False)`.
-- **DoD:**
-  - Тест с официальным MCP-клиентом проходит полный цикл: список инструментов, `list_courses`, `create_course`, `add_material`, `create_assignment`, `submit_assignment`, `grade_submission`, `get_schedule`, `get_analytics_report`; проверяется отказ при нехватке scope.
-  - Запрос без ключа/с неверным/отозванным ключом → `401`; превышение лимита → `429`; метрики MCP и аудит пишутся.
-
----
-
-### Этап 12 — Frontend: база, авторизация, публичный каталог и оболочка курса
-
-**Цель:** аккуратное SPA Vue 3 с i18n, темами, axios-клиентом и публичной частью.
-- **Задачи:**
-  1. Настроить Vue Router (history), Pinia (`auth`, `ui`), `vue-i18n` (`ru.json`/`en.json`), Tailwind-темы, переключение языка/темы с сохранением в `localStorage`.
-  2. Реализовать `src/api/client.ts` (axios, `withCredentials`, access JWT в памяти, single-flight refresh на `401`, обработчик истечения сессии) и API-модули авторизации/каталога/курсов.
-  3. Создать лэйаут и общие компоненты (`AppNavbar`, `AppFooter`, `LanguageSwitcher`, `ThemeToggle`, `Button`, `Input`, `Select`, `Modal`, `Badge`, `Toast`, `EmptyState`).
-  4. Реализовать `HomeView`, `CatalogView` (поиск, пагинация, карточки), `LoginView`, `RegisterView`, `DashboardView` (ролевой обзор-заглушка с переходами), `ForbiddenView`, `NotFoundView`; защиту маршрутов guard'ами (`requiresAuth`, роли).
-- **DoD:**
-  - `npm run typecheck` и `npm run build` проходят без ошибок; тяжёлые маршруты подключаются лениво.
-  - Гость просматривает публичный каталог и карточку курса, регистрируется как студент и входит; refresh сессии восстанавливает авторизацию после перезагрузки.
-  - RU/EN и тема переключаются мгновенно и сохраняются после перезагрузки; захардкоженных строк нет.
-
----
-
-### Этап 13 — Frontend: учебные сценарии (материалы, задания, расписание, тесты)
-
-**Цель:** полноценный интерфейс обучения и преподавания.
-- **Задачи:**
-  1. `CourseView`: вкладки/секции курса — модули и материалы (`text`/`link`/файлы со скачиванием), участники (для преподавателя/админа), формы создания/редактирования курса и материалов, загрузка файлов с прогрессом и обработкой ошибок.
-  2. `AssignmentView`: задание, форма сдачи (текст + файл), повторная сдача, статус/оценка/комментарий; для преподавателя — список сдач, панель оценивания, скачивание файлов, форма создания задания.
-  3. `ScheduleView`: ролевой список/календарь занятий с фильтром периода; для преподавателя — форма занятия и панель отметки посещаемости (bulk), для студента — статус посещаемости.
-  4. `QuizView`: для преподавателя — управление тестом, редактор вопросов трёх типов, публикация; для студента — старт попытки, таймер, ответы, отправка, результат, история попыток.
-  5. Pinia-сторы (`courses`, `learning`) с защитой от устаревших ответов, debounce поиска, обработкой `401/403/404/409/422/429` и локализованными ошибками.
-- **DoD:**
-  - `npm run typecheck` и `npm run build` без ошибок; все новые строки в `ru.json`/`en.json`.
-  - Smoke в браузере: преподаватель создаёт курс, модуль, материалы (включая файл), задание, занятие, тест; студент записывается, скачивает файл, сдаёт работу, проходит тест; преподаватель оценивает работу и отмечает посещаемость.
-
----
-
-### Этап 14 — Frontend: родитель, аналитика, API-ключи/MCP и администрирование
-
-**Цель:** завершить интерфейсы для всех ролей и интеграций.
-- **Задачи:**
-  1. `ChildrenView` (родитель/куратор): список подопечных, создание заявки по email, просмотр успеваемости/расписания; для студента — блок подтверждения входящих запросов (в дашборде/профиле).
-  2. `AnalyticsView`: отчёты по курсу/студенту/обзор с фильтром периода и пресетами (7/30 дней), KPI-карточки, графики Chart.js, разбивка по студентам, локализация статусов.
-  3. `ApiKeysView`: таблица ключей, модалка создания с чекбоксами scopes и сроком, одноразовый показ `plain_key`, отзыв; `McpGuideCard` с URL `{origin}/mcp` и копируемым JSON-сниппетом.
-  4. `AdminUsersView`: список пользователей, поиск/фильтры, создание преподавателей/родителей/админов, изменение роли/активности.
-  5. Проверить адаптивность и отсутствие захардкоженных строк; ленивая загрузка тяжёлых маршрутов.
-- **DoD:**
-  - `npm run typecheck` и `npm run build` без предупреждений о размере чанка; RU/EN синхронизированы.
-  - Smoke в браузере: родитель создаёт заявку, студент подтверждает, родитель видит отчёты подопечного (и не видит материалы); аналитика всех уровней работает; API-ключ создаётся/отзывается; админ управляет пользователями.
-
----
-
-### Этап 15 — Подготовка к продакшену, Nginx, CI и README
-
-**Цель:** надёжный деплой, автоматический CI и полная проверка качества.
-- **Задачи:**
-  1. `nginx/nginx.prod.conf`: HTTPS/TLS 1.2/1.3, ACME webroot и `301` с HTTP, HSTS, security-заголовки, gzip, `X-Request-ID`, immutable-кэш `/assets/`, `no-store` для API, блокировка `/metrics` снаружи.
-  2. `docker-compose.prod.yml`: `restart: always`, healthcheck'и для `db`/`redis`/`backend`/`frontend`/`nginx`, непробрасываемые наружу БД/Redis/backend, named volumes (`postgres_data`, `redis_data`, `uploads_data` или bind `./data/uploads`), non-root контейнеры, `security_opt: no-new-privileges`, сеть `edge` со статическим IP Nginx, `FORWARDED_ALLOW_IPS`, `ENVIRONMENT=production`, обязательный `${POSTGRES_PASSWORD:?}`.
-  3. Production-валидация секретов в `Settings` и тесты (`test_config.py`), тесты доверия к proxy-заголовкам (`test_proxy_headers.py`).
-  4. `.github/workflows/ci.yml`: backend (`ruff check`, `ruff format --check`, `mypy`, `radon cc app -s -n C`, `alembic upgrade head`, `pytest` с Postgres 16 и Redis 7), frontend (`npm ci`, `npm run typecheck`, `npm run build`), docker (сборка образов, `docker compose config`).
-  5. `README.md` на русском: возможности, матрица ролей, быстрый старт, `.env`, bootstrap администратора, загрузка файлов, примеры API/MCP, продакшен и TLS, структура проекта, проверки и CI.
-- **DoD:**
-  - Все проверки бэкенда и фронтенда зелёные; `docker compose -f docker-compose.prod.yml config` валиден (с тестовыми секретами).
-  - Прод-стек поднят с самоподписанным сертификатом; smoke через HTTPS подтверждает роли (студент/преподаватель/родитель/админ), публичный каталог, загрузку/скачивание файлов, API-ключи и MCP; HTTP→HTTPS редирект и security-заголовки работают. Smoke-данные очищены.
-
----
-
-### Этап 16 — Наблюдаемость: базовый контур (логи, request ID, метрики, ротация)
-
-**Цель:** структурированные JSON-логи, сквозной `X-Request-ID`, метрики Prometheus и безопасная ротация логов.
-- **Задачи:**
-  1. Реализовать `app/core/logging.py`: `JsonLogFormatter` (timestamp, level, service, logger, message, request_id, trace_id/span_id, exception, extra), редакция секретов (`password`, `token`, `authorization`, `cookie`, `secret`, `api_key`/`api-key`/`apikey`, `plain_key`, `credential`, `shub_...`, `Bearer ...`), `configure_logging()`, контекст `request_id`.
-  2. Реализовать `app/core/middleware.py` — `RequestContextMiddleware` (чистый ASGI): приём/валидация/генерация `X-Request-ID`, access-лог `studyhub.access` без query/headers/body/email/IP, уровень `ERROR` для `5xx`, обработка необработанных исключений с сохранением `request_id`.
-  3. Реализовать `app/core/metrics.py` и `app/api/metrics.py`: внутренний `GET /metrics` (вне OpenAPI) с метриками §11.3, только низкокардинальные метки; подключить инкременты в auth, courses, rate_limit, MCP, файлы, каталог.
-  4. Настроить Nginx (dev/prod): JSON `log_format studyhub_json`, `proxy_set_header X-Request-ID $request_id`, `location = /metrics { return 404; }`; добавить `metrics` в `RESERVED_ALIASES`.
-  5. Добавить ротацию Docker-логов (`json-file`, `max-size: 10m`, `max-file: 5`) в `docker-compose.prod.yml`; `LOG_LEVEL` в `.env.example`/README/§8.
-  6. Тесты `tests/test_observability.py`: `X-Request-ID`, поля access-лога, редакция секретов, `/metrics` и счётчики.
-- **DoD:**
-  - `ruff`/`mypy`/`radon`/`pytest` зелёные; ответы содержат `X-Request-ID`; access-логи backend и Nginx — валидный JSON с совпадающим `request_id`.
-  - Секреты и PII не попадают в логи; `/metrics` доступен внутри backend и возвращает `404` через публичный Nginx; метрики содержат только разрешённые метки.
-
----
-
-### Этап 17 — Стек мониторинга: Prometheus, Grafana, Loki и алерты
-
-**Цель:** централизованный сбор метрик и логов, дашборды и алертинг.
-- **Задачи:**
-  1. Создать `docker-compose.monitoring.yml` (проект `studyhub-monitoring`, внешняя сеть `studyhub_default`) и конфиги в `monitoring/`: Prometheus, Alertmanager (webhook-шаблон через `ALERT_WEBHOOK_URL`), Loki, Promtail, `node_exporter`, `postgres_exporter`, `redis_exporter`, `blackbox_exporter`, Grafana (provisioning datasource'ов и дашбордов; порт только `127.0.0.1:${GRAFANA_PORT:-3000}`; валидация `GRAFANA_ADMIN_PASSWORD` в entrypoint).
-  2. Настроить jobs Prometheus: backend `/metrics`, exporters, blackbox HTTPS-проба `/health`; правила алертов (backend down, Postgres/Redis down, TLS < 14 дней, HTTPS probe failed, высокий 5xx, p95 latency, всплеск 429, ошибки загрузок/фоновых задач, диск < 15%, соединения Postgres, eviction/память Redis).
-  3. Дашборды Grafana: `studyhub-overview` (HTTP, латентность, роли/входы, курсы, лимиты, MCP, кэш каталога, загрузки, логи с `request_id`) и `studyhub-infrastructure` (PostgreSQL, Redis, CPU/RAM/диск, RSS, up targets, TLS).
-  4. Обновить `README.md` и `monitoring/README.md`; переменные `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_PORT`, `ALERT_WEBHOOK_URL` — в `.env.example`.
-- **DoD:**
-  - `docker compose -f docker-compose.monitoring.yml config` валиден; `promtool check config`, `amtool check-config`, `loki -verify-config`, `promtail -check-syntax`, `blackbox_exporter --config.check` проходят.
-  - Все scrape-таргеты `up`, дашборды отображают живые метрики и логи; тестовое срабатывание алерта доставлено в Alertmanager; сервисы мониторинга не опубликованы публично.
-
----
-
-### Этап 18 — Трейсинг, Sentry/GlitchTip и аудит
-
-**Цель:** сквозная диагностика запросов и ошибок, структурированный аудит.
-- **Задачи:**
-  1. Реализовать `app/core/audit.py` (`log_audit_event` → JSON-логгер `studyhub.audit`) и подключить события: `auth.register/login/logout`, `course.create/update/delete`, `member.add/remove`, `material.create/upload/update/delete`, `assignment.create/update/delete`, `submission.submit/grade`, `lesson.create/update/delete`, `attendance.mark`, `quiz.create/update/delete`, `quiz_attempt.start/submit`, `guardian.request/confirm/revoke`, `api_key.create/revoke`, `admin.user.create/update`, `mcp.tool_call` — без паролей, токенов, `plain_key`, email, URL, IP, содержимого файлов и ответов.
-  2. Реализовать `app/core/sentry.py` (только при непустом `SENTRY_DSN`; `send_default_pii=False`, `max_request_body_size="never"`, тег `request_id`, чистка чувствительных заголовков/данных) и интеграцию `@sentry/vue` на фронтенде (без PII, build-args Dockerfile).
-  3. Реализовать `app/core/tracing.py` (`OTEL_ENABLED`, OTLP HTTP exporter, инструментирование FastAPI/SQLAlchemy/Redis/HTTPX, `trace_id`/`span_id` в JSON-логах, `shutdown_tracing()` в lifespan) и добавить сервис Tempo в `docker-compose.monitoring.yml` + datasource Grafana.
-  4. Добавить настройки (§8), тесты `tests/test_audit.py` (события, `request_id`, отсутствие секретов/PII; отключённые Sentry/OTel при пустых настройках).
-- **DoD:**
-  - Трейсы приложения с HTTP-спаном, SQL и Redis видны в Tempo; `trace_id`/`span_id` присутствуют в JSON-логах и аудите.
-  - Аудит пишется по всем перечисленным событиям и не содержит секретов/PII; при пустых DSN и `OTEL_ENABLED=false` интеграции не активны.
-  - Все проверки зелёные; документация обновлена.
-
----
-
-## 10. Общий чек-лист приёмки (для агентов)
-
-- [ ] Регистрация публичная создаёт только `student` и принимает строго `{email, password, full_name}` (`extra="forbid"`).
-- [ ] Пароли аккаунтов хэшируются Argon2id (15+ символов) и проверяются в ограниченном пуле потоков; dummy-хэш защищает от перебора email.
-- [ ] Access JWT хранится только в памяти фронтенда; refresh JWT — в `httpOnly` cookie с ротацией, семействами и reuse-детекцией в Redis.
-- [ ] API-ключи (`shub_...`) хранятся только как SHA-256-хэш, показываются один раз, ограничены scopes и ролью владельца; `/api-keys` и `/admin/users` — только JWT.
-- [ ] Для каждой из 14 таблиц создана отдельная миграция Alembic с независимым откатом.
-- [ ] Публичный каталог показывает только опубликованные публичные курсы, не раскрывает материалы и кэшируется в Redis с инвалидацией.
-- [ ] Разграничение доступа: чужие/недоступные сущности → `404`, недостаток роли/scope → `403`.
-- [ ] Родитель/куратор получает данные подопечного только при активной подтверждённой связи и не имеет доступа к материалам/файлам.
-- [ ] Файлы проходят whitelist MIME/расширений и лимит размера, хранятся под случайными ключами, скачиваются только авторизованными эндпоинтами, удаляются best-effort.
-- [ ] Сырые IP-адреса не сохраняются в PostgreSQL; email и секреты не попадают в логи, метрики и аудит.
-- [ ] Задания учитывают `due_at`/`allow_late`; оценивание ограничено `0..max_score`; оценённые сдачи не перезаписываются.
-- [ ] Тесты скрывают правильные ответы от студентов, ограничивают попытки и время, автопроверяют три типа вопросов.
-- [ ] Аналитика ограничена периодом 366 дней и проверяет роли/членство; отчёт по студенту доступен активному родителю/куратору.
-- [ ] MCP-эндпоинт `/mcp` проверяет API-ключ, его scopes и лимит; инструменты переиспользуют сервисы и пишут аудит/метрики.
-- [ ] Локализация `RU` и `EN` полностью заполнена, захардкоженных строк нет.
-- [ ] Секреты не хранятся в репозитории; production-валидация отклоняет пустые/короткие/шаблонные значения; все переменные описаны в `.env.example`.
-- [ ] `ruff format --check`, `ruff check`, `mypy`, `radon cc app -s -n C`, `pytest`, `npm run typecheck`, `npm run build` — чисто.
-
----
-
-## 11. Мониторинг, логирование и наблюдаемость
-
-### 11.1 Принципы
-
-- **Никаких секретов и персональных данных в логах/метриках:** запрещены пароли, JWT, refresh- и API-ключи, `Authorization`/`Set-Cookie`, `plain_key`, email, содержимое сдач и файлов, query string; сырые IP-адреса не пишутся ни в PostgreSQL, ни в логи.
-- **Низкая кардинальность меток:** только шаблоны маршрутов (`/api/v1/courses/{course_id}`), статус, метод, результат, `created_via`, `scope`, `tool`; запрещены `course_id`, `user_id`, slug, email, IP, произвольные URL.
-- **Внутренний контур:** `/metrics` и стек мониторинга не публикуются через публичный Nginx; доступ только из внутренней Docker-сети, через VPN или basic auth + allowlist.
-- **Единый контекст запроса:** Nginx генерирует `$request_id` и передаёт его в backend как `X-Request-ID`; backend принимает/валидирует или генерирует свой, возвращает клиенту и добавляет во все JSON-логи, включая фоновые задачи и исключения.
-- **Ротация и retention:** логи Docker ограничены (`max-size: 10m`, `max-file: 5`), для метрик/логов/трейсов задаются явные сроки хранения.
-
-### 11.2 Логирование
-
-**Backend (`app/core/logging.py`, `app/core/middleware.py`):**
-- JSON-строки в `stderr` с полями `timestamp`, `level`, `service` (`studyhub-backend`), `logger`, `message`; при наличии — `request_id`, `trace_id`, `span_id`, `exception`, `extra`.
-- Access-лог `studyhub.access`: `event="http_request"`, `method`, `path` (без query, обрезан), `route` (шаблон), `status_code`, `duration_ms`, `auth_method` (`jwt`/`api_key`/`none`), `created_via` (при создании сущности). Уровень `ERROR` для `5xx`, иначе `INFO`; `uvicorn.access` отключается.
-- Аудит-лог `studyhub.audit` (`audit: true`) пишется через `log_audit_event` и получает `request_id`/`trace_id`/`span_id`.
-- Редакция: ключи с `password`, `token`, `authorization`, `cookie`, `secret`, `api_key`/`api-key`/`apikey`, `plain_key`, `credential` → `[REDACTED]`; в строках маскируются `shub_...` и `Bearer ...`.
-- Уровень задаётся `LOG_LEVEL` (по умолчанию `INFO`).
-
-**Nginx (`nginx/nginx.conf`, `nginx/nginx.prod.conf`):**
-- JSON `log_format studyhub_json`: `timestamp`, `level`, `service="nginx"`, `event="http_request"`, `request_id="$request_id"`, `method`, `path="$uri"` (без query), `status`, `duration_seconds`, `bytes_sent`, `upstream_response_time`; без `remote_addr` и query string.
-- `X-Request-ID: $request_id` передаётся в backend для `/api/`, `/mcp`, `/health`, `/openapi.json`, `/docs`, `/redoc`.
-- `location = /metrics { return 404; }` в публичных конфигах.
-
-### 11.3 Метрики (Prometheus)
-
-| Метрика | Тип | Метки | Назначение |
-|---|---|---|---|
-| `studyhub_http_requests_total` | Counter | `method`, `route`, `status` | Общее число HTTP-запросов |
-| `studyhub_http_request_duration_seconds` | Histogram | `method`, `route` | Латентность HTTP-запросов |
-| `studyhub_auth_events_total` | Counter | `event` (`register`, `login`, `logout`), `result` (`success`, `failure`) | События аутентификации |
-| `studyhub_courses_created_total` | Counter | `created_via` (`web`, `api_key`, `mcp`) | Созданные курсы по источнику |
-| `studyhub_rate_limit_exceeded_total` | Counter | `scope` (`public`, `auth`, `api_key`, `api_key_create`, `upload`, `quiz_attempt`, `guardian`, `other`) | Отказы `429` по сценариям |
-| `studyhub_mcp_tool_calls_total` | Counter | `tool`, `status` (`ok`, `error`) | Вызовы MCP-инструментов |
-| `studyhub_mcp_tool_call_duration_seconds` | Histogram | `tool` | Длительность выполнения MCP-инструментов |
-| `studyhub_cache_requests_total` | Counter | `cache` (`catalog`), `result` (`hit`, `miss`) | Эффективность кэша каталога |
-| `studyhub_file_uploads_total` | Counter | `kind` (`material`, `submission`), `result` (`ok`, `rejected`, `error`) | Загрузки файлов |
-| `studyhub_background_errors_total` | Counter | `task` | Ошибки фоновых операций (например, `file_cleanup`) |
-
-Эндпоинт `GET /metrics` (вне OpenAPI) доступен только из внутренней сети и отдаёт формат Prometheus (`text/plain; version=0.0.4`). В публичных Nginx-конфигах `/metrics` возвращает `404`, а `metrics` входит в `RESERVED_ALIASES`.
-
-### 11.4 Алерты
-
-Минимальный набор правил (этап 17): backend down, недоступность PostgreSQL/Redis, истечение TLS-сертификата < 14 дней, провал HTTPS-пробы `/health`, `5xx` > 1% за 5 минут, p95 latency API выше SLO, всплеск `429`, рост ошибок загрузок/фоновых задач, заполнение диска > 85% (свободно < 15%), высокое число соединений PostgreSQL, memory/evictions Redis, недоступность target'ов мониторинга, отсутствие свежего бэкапа PostgreSQL (при появлении метрики бэкапа). Уведомления — Telegram/email/webhook через Alertmanager или Grafana Alerting.
-
-### 11.5 Рекомендуемый стек
-
-| Задача | Инструмент |
-|---|---|
-| Метрики | Prometheus + `node_exporter`, `postgres_exporter`, `redis_exporter`, `blackbox_exporter` |
-| Дашборды и алерты | Grafana + Alertmanager (или Grafana Alerting) |
-| Логи | Loki + Promtail/Grafana Alloy |
-| Доступность снаружи | blackbox-проба HTTPS `/health` или Uptime Kuma |
-| Ошибки исключений | Sentry или self-hosted GlitchTip |
-| Трассировка | OpenTelemetry → Tempo |
-
-Мониторинг вынесен в отдельный `docker-compose.monitoring.yml` (каталог `monitoring/`), использует внешнюю сеть `studyhub_default` и не публикует сервисы наружу (Grafana — только `127.0.0.1`).
-
-### 11.6 Чек-лист внедрения наблюдаемости (запланировано)
-
-- [ ] `app/core/logging.py`, `app/core/middleware.py`: JSON-логи, `X-Request-ID`, access-лог, редакция секретов.
-- [ ] `app/core/metrics.py`, `app/api/metrics.py`: `/metrics` и метрики §11.3; блокировка `/metrics` в Nginx; резерв slug `metrics`.
-- [ ] `LOG_LEVEL` и ротация Docker-логов; JSON-логи Nginx с `X-Request-ID`.
-- [ ] `docker-compose.monitoring.yml` и конфиги Prometheus/Alertmanager/Loki/Promtail/Grafana/Tempo/exporters; дашборды и алерты; проверка срабатывания алерта.
-- [ ] Sentry/GlitchTip (backend + frontend) и OpenTelemetry → Tempo (опционально, по env).
-- [ ] Аудит-лог `studyhub.audit` по всем значимым действиям без секретов/PII.
-
-### 11.7 Аудит-лог
-
-Аудит пишется структурированным JSON-логгером `studyhub.audit` и не содержит секретов, паролей, токенов, `plain_key`, email, сырых IP, содержимого файлов и ответов.
-
-| Поле | Описание |
-|---|---|
-| `audit` | Всегда `true` |
-| `event` | `auth.register`, `auth.login`, `auth.logout`, `course.create/update/delete`, `member.add/remove`, `material.create/upload/update/delete`, `assignment.create/update/delete`, `submission.submit/grade`, `lesson.create/update/delete`, `attendance.mark`, `quiz.create/update/delete`, `quiz_attempt.start/submit`, `guardian.request/confirm/revoke`, `api_key.create/revoke`, `admin.user.create/update`, `mcp.tool_call` |
-| `actor_type` | `user`, `mcp` или `anonymous` |
-| `actor_id` | UUID пользователя/владельца ключа (если известен) |
-| `entity_type` / `entity_id` | Тип (`user`, `course`, `material`, `assignment`, `submission`, `lesson`, `quiz`, `quiz_attempt`, `guardian_link`, `api_key`, `mcp_tool`) и UUID объекта (если применимо) |
-| `result` | `success` или `failure` |
-| `details` | Безопасные детали: `created_via`, `role`, `changed_fields`, `scopes`, `tool`, `status`, `member_role` и т. п. |
-| `request_id`, `trace_id`, `span_id` | Корреляция с HTTP-запросом, трейсом и логами |
-
-Хранение аудита определяется retention Loki (по умолчанию 7 дней); при необходимости долгосрочного хранения лог `studyhub.audit` может быть направлен в отдельный sink/БД без изменения формата событий.
+1. Занятие, отменённое школой, не списывает абонемент и не оплачивается преподавателю.
+2. Перенос инициирует завуч, директор, админ или преподаватель (с согласованием завуча); студент только запрашивает перенос.
+3. Посещение без активного абонемента фиксируется, но создаёт долг только при включённом правиле филиала (`debt_on_uncharged_attendance`).
+4. Онлайн-only курс ведётся в онлайн-филиале; для очного курса аудитория обязательна.
+5. Родитель видит оплаты и счета подопечного, но не оценивает преподавателей и не видит материалы.
+6. Лид принимается через менеджера или директора; студент самостоятельно записаться на курс без лида в первой версии не может.
+7. Онлайн-оплаты в первой версии нет: платежи фиксируются сотрудником.
+8. Срок хранения лидов — 365 дней после `rejected` / `lost`, затем обезличивание.
+9. Значения по умолчанию в §24 (`ATTENDANCE_EDIT_WINDOW_HOURS`, `MAKEUP_CANCEL_HOURS`, `DEFAULT_MEETING_LINK_LEAD_MINUTES` и др.) — рабочие, их можно изменить.
