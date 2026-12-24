@@ -379,6 +379,34 @@ StudyHub/
 - Оставлять отзыв может только студент с записью на курс (`course_members`); без записи отзыв отклоняется.
 - Каждый переход статуса пишется в аудит (`review.moderated`).
 
+**Оценка и отзыв о преподавателе (`teacher_ratings`):**
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `id` | `UUID` | PK | |
+| `teacher_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | Оцениваемый преподаватель |
+| `student_id` | `UUID` | FK → `users.id` ON DELETE CASCADE, NOT NULL, INDEX | Автор оценки (студент) |
+| `rating` | `SMALLINT` | NOT NULL | CHECK `BETWEEN 1 AND 5` |
+| `comment` | `TEXT` | NULLABLE | Текст отзыва, `NULL` — только оценка |
+| `comment_status` | `VARCHAR(16)` | NULLABLE | `'pending' \| 'approved' \| 'rejected'`; `NULL`, если текста нет |
+| `comment_is_public` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Текст виден на сайте |
+| `moderated_by` | `UUID` | FK → `users.id` ON DELETE SET NULL, NULLABLE | |
+| `moderated_at` | `TIMESTAMPTZ` | NULLABLE | |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | NOT NULL | |
+
+**Ограничения:** UNIQUE `(teacher_id, student_id)` — одна актуальная оценка на пару «студент — преподаватель», студент может её изменить. CHECK: `teacher_id <> student_id`.
+
+**Правила оценки:**
+- Оценить может только студент, у которого есть запись в группе этого преподавателя (`group_teachers` + `course_members`); факт записи подтверждается при сохранении. Студент, исключённый из группы, сохраняет уже выставленную оценку.
+- Оценка числовая (1–5) сохраняется сразу. Текстовый комментарий попадает на сайт только после модерации (`comment_status = 'approved'` и `comment_is_public = true`), как и отзывы о курсах.
+- Преподаватель видит только агрегаты: средняя оценка, количество оценок и одобренные комментарии **без имени автора**. Студент не видит оценок других студентов.
+- Завуч, директор и админ видят автора каждой оценки и комментария в пределах своих филиалов/групп.
+- Публичная средняя оценка и число оценок показываются только при количестве оценок не меньше `TEACHER_RATING_MIN_COUNT` (по умолчанию 5). До этого на сайте выводится «недостаточно оценок».
+- Родители не оценивают преподавателей (в первой версии).
+- Каждое изменение статуса комментария пишется в аудит (`teacher_rating.moderated`), сам текст и автор в аудит не попадают.
+
+**Публичность профиля преподавателя:** в публичном DTO добавляются `rating_avg` и `rating_count` (только при достижении минимума) и список `comment` одобренных комментариев без автора (`author_name` не выводится, только дата и оценка).
+
 ### 4.1 `users`
 
 | Поле | Тип | Ограничения | Описание |
@@ -892,6 +920,9 @@ POSTGRES_PASSWORD=
 UPLOAD_DIR=/data/uploads
 MATERIAL_MAX_FILE_SIZE_MB=20
 SUBMISSION_MAX_FILE_SIZE_MB=20
+
+# Оценки преподавателей
+TEACHER_RATING_MIN_COUNT=5
 
 # Кэширование каталога и лимиты аналитики
 CATALOG_CACHE_TTL_SECONDS=60
