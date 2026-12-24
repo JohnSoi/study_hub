@@ -44,6 +44,7 @@ services:
       UPLOAD_DIR: /data/uploads
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-super-secret-jwt-key-at-least-32-bytes}
       IP_HASH_SALT: ${IP_HASH_SALT:-change-me-random-salt-for-ip-hashing}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:-XP8g1X-gU14GJjomA8KNpPD6c6pqfw8wyS_C56xi5nY=}
     volumes:
       - ./backend:/app
       - ./data/uploads:/data/uploads

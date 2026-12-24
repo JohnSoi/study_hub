@@ -9,6 +9,7 @@ TEST_DATABASE_URL: str = "postgresql+asyncpg://studyhub:studyhub@127.0.0.1:15432
 TEST_DATABASE_DSN: str = "postgresql://studyhub:studyhub@127.0.0.1:15432/studyhub"
 TEST_REDIS_URL: str = "redis://127.0.0.1:16379/0"
 TEST_UPLOAD_DIR: Path = Path(tempfile.gettempdir()) / "studyhub-test-uploads"
+TEST_FIELD_ENCRYPTION_KEY: str = "XP8g1X-gU14GJjomA8KNpPD6c6pqfw8wyS_C56xi5nY="
 TEST_ENV_DEFAULTS: dict[str, str] = {
     "AUTH_RATE_LIMIT": "1000",
     "AUTH_RATE_WINDOW_SECONDS": "60",
@@ -16,6 +17,7 @@ TEST_ENV_DEFAULTS: dict[str, str] = {
     "PUBLIC_RATE_WINDOW_SECONDS": "60",
     "PASSWORD_ATTEMPT_LIMIT": "1000",
     "BRANCH_CLOSURE_CHECK_INTERVAL_SECONDS": "3600",
+    "FIELD_ENCRYPTION_KEY": TEST_FIELD_ENCRYPTION_KEY,
 }
 TEST_USER_EMAIL_PATTERN: str = "test-%@example.com"
 TEST_BRANCH_NAME_PATTERN: str = "test-%"

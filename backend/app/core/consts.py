@@ -168,7 +168,10 @@ RATE_LIMIT_KEY_PREFIXES: dict[RateLimitScope, str] = {
     RateLimitScope.MAKEUP: "rl:makeup:",
     RateLimitScope.PASSWORD_ATTEMPT: "rl:pwd:",
     RateLimitScope.REDIRECT: "rl:redir:",
+    RateLimitScope.LEAD: "rl:lead:",
 }
+CATALOG_PUBLIC_VERSION_KEY: str = "catalog:public:version"
+CATALOG_PUBLIC_KEY_PREFIX: str = "catalog:public:"
 RATE_LIMIT_LUA_SCRIPT: str = """
 local now = redis.call('TIME')
 local now_seconds = tonumber(now[1])

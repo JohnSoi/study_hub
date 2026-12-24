@@ -159,10 +159,68 @@ async def auth_rate_limit(request: Request, response: Response) -> None:
     )
 
 
+async def public_rate_limit(request: Request, response: Response) -> None:
+    """
+    Применяет лимит `rl:public:{ip_hash}` к публичным эндпоинтам каталога.
+
+    Args:
+        request: Текущий HTTP-запрос FastAPI.
+        response: Объект ответа для заголовков `X-RateLimit-*`.
+
+    Raises:
+        RateLimitError: Если лимит превышен (`429` с `Retry-After`).
+
+    Notes:
+        Лимит и окно берутся из `PUBLIC_RATE_LIMIT` и `PUBLIC_RATE_WINDOW_SECONDS`.
+
+    Examples:
+        >>> # Использовать как Depends(public_rate_limit) у эндпоинтов /public/*
+    """
+    identifier: str = get_request_identifier(request)
+    await enforce_rate_limit(
+        request,
+        response,
+        RateLimitScope.PUBLIC,
+        identifier,
+        limit=settings.public_rate_limit,
+        window_seconds=settings.public_rate_window_seconds,
+    )
+
+
+async def lead_rate_limit(request: Request, response: Response) -> None:
+    """
+    Применяет лимит `rl:lead:{ip_hash}` к публичной форме заявки.
+
+    Args:
+        request: Текущий HTTP-запрос FastAPI.
+        response: Объект ответа для заголовков `X-RateLimit-*`.
+
+    Raises:
+        RateLimitError: Если лимит превышен (`429` с `Retry-After`).
+
+    Notes:
+        Лимит и окно берутся из `LEAD_RATE_LIMIT` и `LEAD_RATE_WINDOW_SECONDS`.
+
+    Examples:
+        >>> # Использовать как Depends(lead_rate_limit) у POST /public/leads
+    """
+    identifier: str = get_request_identifier(request)
+    await enforce_rate_limit(
+        request,
+        response,
+        RateLimitScope.LEAD,
+        identifier,
+        limit=settings.lead_rate_limit,
+        window_seconds=settings.lead_rate_window_seconds,
+    )
+
+
 __all__ = [
     "auth_rate_limit",
     "bearer_scheme",
     "get_current_token",
     "get_current_user",
+    "lead_rate_limit",
+    "public_rate_limit",
     "require_auth",
 ]

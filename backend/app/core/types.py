@@ -117,3 +117,4 @@ class RateLimitScope(StrEnum):
     MAKEUP = "makeup"
     PASSWORD_ATTEMPT = "password_attempt"
     REDIRECT = "redirect"
+    LEAD = "lead"

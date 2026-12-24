@@ -2,6 +2,13 @@
 Публичный API ядра приложения.
 """
 
+from .cache import (
+    build_public_cache_key,
+    get_public_cache_value,
+    get_public_cache_version,
+    invalidate_public_catalog_cache,
+    set_public_cache_value,
+)
 from .config import settings
 from .consts import (
     ALLOWED_UPLOAD_MIME_TYPES,
@@ -139,6 +146,7 @@ __all__ = [
     "async_session_factory",
     "build_enum_check",
     "build_file_response_headers",
+    "build_public_cache_key",
     "build_rate_limit_key",
     "build_storage_key",
     "check_database",
@@ -158,6 +166,8 @@ __all__ = [
     "generate_field_encryption_key",
     "get_db_session",
     "get_filename_extension",
+    "get_public_cache_value",
+    "get_public_cache_version",
     "get_rate_limit_headers",
     "get_request_identifier",
     "hash_api_key",
@@ -166,12 +176,14 @@ __all__ = [
     "hash_password_sync",
     "hash_token",
     "hit_rate_limit",
+    "invalidate_public_catalog_cache",
     "is_valid_api_key_format",
     "redis_client",
     "register_exception_handlers",
     "resolve_http_error",
     "resolve_storage_path",
     "sanitize_filename",
+    "set_public_cache_value",
     "settings",
     "slugify",
     "validate_file_upload",

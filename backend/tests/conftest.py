@@ -35,7 +35,7 @@ def _clear_auth_redis(redis_conn: Redis) -> None:
     """Удаляет ключи refresh-сессий и rate limit из тестового Redis."""
     keys: list[str] = []
 
-    for pattern in ("refresh:*", "rl:*"):
+    for pattern in ("refresh:*", "rl:*", "catalog:*"):
         keys.extend(str(key) for key in redis_conn.scan_iter(match=pattern))
 
     if keys:
@@ -58,6 +58,7 @@ def _cleanup_test_data() -> None:
                 "(SELECT id::text FROM branches WHERE name LIKE $1)",
                 TEST_BRANCH_NAME_PATTERN,
             )
+            await connection.execute("DELETE FROM leads WHERE email LIKE $1", TEST_USER_EMAIL_PATTERN)
             await connection.execute(
                 "DELETE FROM courses WHERE slug LIKE $1",
                 TEST_COURSE_SLUG_PATTERN,

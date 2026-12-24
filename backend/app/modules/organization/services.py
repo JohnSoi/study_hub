@@ -3,14 +3,20 @@
 """
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ConflictError, ForbiddenError, NotFoundError, UnprocessableError, UserRole
-from app.modules.groups import get_active_group_refs, get_active_teacher_refs
+from app.core import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    UnprocessableError,
+    UserRole,
+    invalidate_public_catalog_cache,
+)
 from app.modules.identity import User, get_user_by_id, list_users
 from app.modules.notifications import add_outbox_event
 
@@ -174,6 +180,88 @@ async def get_manageable_branch(session: AsyncSession, user: User, branch_id: UU
     return branch
 
 
+async def list_public_branches(session: AsyncSession) -> list[Branch]:
+    """
+    Возвращает публичные открытые филиалы для публичного каталога.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+
+    Returns:
+        list[Branch]: Филиалы с `is_public=True` и ненаступившим `closes_at`.
+
+    Notes:
+        Закрытые или непубличные филиалы в выдачу не попадают.
+
+    Examples:
+        >>> branches = await list_public_branches(session)
+    """
+    now: datetime = datetime.now(UTC)
+    statement: Any = (
+        select(Branch)
+        .where(
+            Branch.is_public.is_(True),
+            or_(Branch.closes_at.is_(None), Branch.closes_at > now),
+        )
+        .order_by(Branch.name)
+    )
+    result: Any = await session.execute(statement)
+
+    return list(result.scalars().all())
+
+
+async def get_branch_by_id(session: AsyncSession, branch_id: UUID) -> Branch | None:
+    """
+    Возвращает филиал по UUID без проверки прав.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        branch_id: UUID филиала.
+
+    Returns:
+        Branch | None: Найденный филиал или `None`.
+
+    Notes:
+        Используется внутренними сервисами (например, публичными заявками)
+        для различения отсутствующего и закрытого филиала.
+
+    Examples:
+        >>> branch = await get_branch_by_id(session, branch_id)
+    """
+    statement: Any = select(Branch).where(Branch.id == branch_id)
+    result: Any = await session.execute(statement)
+
+    return cast(Branch | None, result.scalar_one_or_none())
+
+
+async def get_public_branch_by_id(session: AsyncSession, branch_id: UUID) -> Branch | None:
+    """
+    Возвращает публичный открытый филиал по UUID или `None`.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        branch_id: UUID филиала.
+
+    Returns:
+        Branch | None: Публичный открытый филиал или `None`.
+
+    Notes:
+        Используется публичными эндпоинтами и проверками ссылок лидов.
+
+    Examples:
+        >>> branch = await get_public_branch_by_id(session, branch_id)
+    """
+    now: datetime = datetime.now(UTC)
+    statement: Any = select(Branch).where(
+        Branch.id == branch_id,
+        Branch.is_public.is_(True),
+        or_(Branch.closes_at.is_(None), Branch.closes_at > now),
+    )
+    result: Any = await session.execute(statement)
+
+    return cast(Branch | None, result.scalar_one_or_none())
+
+
 async def create_branch(session: AsyncSession, payload: BranchCreateRequest) -> Branch:
     """
     Создаёт новый филиал.
@@ -218,6 +306,7 @@ async def create_branch(session: AsyncSession, payload: BranchCreateRequest) -> 
     session.add(branch)
     await session.commit()
     await session.refresh(branch)
+    await invalidate_public_catalog_cache()
 
     return branch
 
@@ -251,6 +340,7 @@ async def update_branch(session: AsyncSession, branch: Branch, payload: BranchUp
 
     await session.commit()
     await session.refresh(branch)
+    await invalidate_public_catalog_cache()
 
     return branch
 
@@ -273,6 +363,8 @@ async def get_branch_active_resources(session: AsyncSession, branch_id: UUID) ->
     Examples:
         >>> resources = await get_branch_active_resources(session, branch_id)
     """
+    from app.modules.groups import get_active_group_refs, get_active_teacher_refs
+
     group_refs = await get_active_group_refs(session, branch_id)
     teacher_refs = await get_active_teacher_refs(session, branch_id)
     groups: list[BranchResourceGroup] = [
@@ -345,6 +437,7 @@ async def close_branch(session: AsyncSession, branch: Branch, payload: BranchClo
     branch.closes_at = payload.closes_at
     await session.commit()
     await session.refresh(branch)
+    await invalidate_public_catalog_cache()
 
     return branch
 
@@ -369,6 +462,7 @@ async def reopen_branch(session: AsyncSession, branch: Branch) -> Branch:
     branch.closes_at = None
     await session.commit()
     await session.refresh(branch)
+    await invalidate_public_catalog_cache()
 
     return branch
 
@@ -445,6 +539,7 @@ async def set_branch_feature(
 
     await session.commit()
     await session.refresh(feature)
+    await invalidate_public_catalog_cache()
 
     return BranchFeatureResponse(feature_key=feature.feature_key, enabled=feature.enabled)
 
@@ -696,10 +791,13 @@ __all__ = [
     "ensure_branch_has_no_active_resources",
     "ensure_branch_manager_role",
     "get_branch_active_resources",
+    "get_branch_by_id",
     "get_manageable_branch",
+    "get_public_branch_by_id",
     "get_visible_branch",
     "list_branch_features",
     "list_branch_staff",
+    "list_public_branches",
     "list_visible_branches",
     "process_due_branch_closures",
     "reopen_branch",
