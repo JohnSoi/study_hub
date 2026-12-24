@@ -2,11 +2,14 @@
 Асинхронное подключение к PostgreSQL и базовый класс ORM-моделей.
 """
 
-from sqlalchemy import text
+from enum import StrEnum
+
+from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from .config import settings
+from .consts import NAMING_CONVENTION
 
 
 class Base(DeclarativeBase):
@@ -14,12 +17,15 @@ class Base(DeclarativeBase):
     Базовый декларативный класс для всех ORM-моделей StudyHub.
 
     Notes:
-        Метаданные `Base.metadata` используются Alembic для autogenerate.
+        Метаданные `Base.metadata` используют единый naming convention
+        для ограничений и индексов и применяются Alembic для autogenerate.
 
     Examples:
         >>> class Example(Base):
         ...     __tablename__ = "example"
     """
+
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 engine: AsyncEngine = create_async_engine(
@@ -32,6 +38,30 @@ async_session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
     expire_on_commit=False,
     autoflush=False,
 )
+
+
+def build_enum_check(column: str, enum_type: type[StrEnum]) -> str:
+    """
+    Строит SQL-выражение `CHECK` со списком допустимых значений `StrEnum`.
+
+    Args:
+        column: Имя проверяемой колонки в SQL-выражении.
+        enum_type: Класс `StrEnum` с допустимыми значениями в нужном порядке.
+
+    Returns:
+        str: Выражение вида `column IN ('a', 'b')`.
+
+    Notes:
+        Позволяет держать единый источник истины для допустимых значений
+        в моделях и не дублировать строковые литералы в `CheckConstraint`.
+
+    Examples:
+        >>> build_enum_check("type", TokenType)
+        "type IN ('access', 'refresh')"
+    """
+    values: str = ", ".join(f"'{member.value}'" for member in enum_type)
+
+    return f"{column} IN ({values})"
 
 
 async def check_database() -> bool:
@@ -52,7 +82,6 @@ async def check_database() -> bool:
     try:
         async with engine.connect() as connection:
             await connection.execute(text("SELECT 1"))
-
     except Exception:
         return False
 

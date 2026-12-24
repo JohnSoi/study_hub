@@ -42,7 +42,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://studyhub:${POSTGRES_PASSWORD:-studyhub}@db:5432/studyhub
       REDIS_URL: redis://redis:6379/0
       UPLOAD_DIR: /data/uploads
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-super-secret-jwt-key}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-super-secret-jwt-key-at-least-32-bytes}
       IP_HASH_SALT: ${IP_HASH_SALT:-change-me-random-salt-for-ip-hashing}
     volumes:
       - ./backend:/app

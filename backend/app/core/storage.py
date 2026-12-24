@@ -38,7 +38,6 @@ def _probe_storage() -> bool:
         probe_path: Path = upload_dir / f".probe-{uuid.uuid4().hex}"
         probe_path.write_text("ok", encoding=UTF8_ENCODING)
         probe_path.unlink()
-
     except OSError:
         return False
 

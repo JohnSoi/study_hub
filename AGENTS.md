@@ -53,7 +53,9 @@
         """
     ```
 - **TypeScript / Vue:** для публичных функций и методов модулей (`src/api/*`, `src/stores/*` и т. п.) пишем JSDoc на русском языке с `@param`, `@returns`, `@throws`, `@remarks` (особенности) и `@example` (пример вызова).
+- **Перечисления (`StrEnum`):** фиксированные наборы доменных значений оформляем классами `enum.StrEnum` (Python 3.12+) в `types.py` соответствующего пакета (общие типы вроде `TokenType`, `UserRole`, `CreatedVia`, `LessonFormat`, `Locale` — в `app/core/types.py`), а не кортежами `tuple[str, ...]`. В `consts.py` остаются только не-перечислимые константы (лимиты, словари, наборы-подмножества вроде `CHARGED_ATTENDANCE_STATUSES`). CHECK-ограничения в моделях строим из enum'ов через `build_enum_check(column, EnumClass)`, чтобы не дублировать значения. В миграциях храним итоговый SQL-expression.
 - Правило распространяется на весь новый код; при изменении существующих публичных функций/методов их документацию приводим в соответствие.
+- **Модели и схемы данных:** в документации каждой ORM-модели обязательно описываем каждый атрибут (секция `Attributes:` в docstring — назначение каждой колонки, включая унаследованные `id`, `created_at`, `updated_at`). То же самое для Pydantic-схем: у каждого поля должно быть описание (секция `Attributes:` и/или `Field(description=...)`).
 
 ### Типизация (обязательно)
 - **Все переменные типизируем явно**: локальные переменные, константы модулей, атрибуты классов и экземпляров получают аннотации типов (`token: str = ...`, `MAX_TITLE_LENGTH: int = 200`, `result: bool = ...`).
@@ -81,15 +83,18 @@
 - **Единый формат ошибок API:** `{"error": {"code": "...", "message": "...", "details": {...}}}`. Доменные исключения наследуются от общего `AppError`, содержат HTTP-статус, код и детали; обработчики регистрируются централизованно (`register_exception_handlers`).
 
 ### Разделение модулей внутри пакета
-- `consts.py` — константы пакета.
-- `types.py` — пользовательские типы и type alias'ы (например, `TokenType`, `UserRole`).
+- `consts.py` — **только константы** пакета (лимиты, словари, наборы, naming convention и т. п.). Нельзя хранить константы (`UPPER_CASE`) в других модулях (например, `FORBIDDEN_FILENAME_CHARS`, `BYTES_IN_MEGABYTE`, `NAMING_CONVENTION`, `MODULE_NAMES` должны лежать в `consts.py`). Исключение — вычисляемые при импорте внутренние объекты с underscore-именем (`_dummy_password_hash`), которые не являются константами.
+- `types.py` — пользовательские типы, type alias'ы и перечисления (`StrEnum`) пакета (например, `TokenType`, `UserRole`).
+- `mixins.py` — общие ORM-миксины (`UUIDPrimaryKeyMixin`, `TimestampMixin`; для ядра — `app/core/mixins.py`), отдельно от `database.py`.
 - `schemas.py` — схемы данных ядра (например, `TokenPayload`); прикладные Pydantic-схемы — в `app/schemas/`.
 - `exceptions.py` — только классы исключений (в каждом пакете свой файл при необходимости).
 - `utils.py` — служебные функции и обработчики (например, `register_exception_handlers` и обработчики ошибок в `app/core/utils.py`, SQL-запросы и расчёты в `app/services/utils.py`); в `exceptions.py` их не держим.
 - `config.py` — `Settings` и зависящие от окружения параметры.
 
 ### Форматирование условий и блоков
-- **До блока `if` / `elif` / `else` и после него всегда оставляем пустую строку** (кроме случаев, когда блок — самая первая или самая последняя конструкция функции; после докстринга перед первым `if` — пустая строка). Эталон — `resolve_http_error` в `app/core/utils.py`.
+- **До блока `if` и `for` и после него всегда оставляем пустую строку** (кроме случаев, когда блок — самая первая или самая последняя конструкция в теле блока/функции; после докстринга перед первым `if`/`for` — пустая строка). Эталон — `resolve_http_error` в `app/core/utils.py`.
+- **`if` / `elif` / `else` между собой не разделяются пустой строкой** — цепочка пишется слитно; пустая строка ставится только до всей цепочки и после неё.
+- **`try` / `except` / `finally` (и `else` у `try`) между собой не разделяются пустой строкой** — пишутся слитно; пустая строка ставится только до/после всей конструкции.
 - **Логические блоки внутри функций разделяем пустой строкой**: подготовка данных → основная операция → проверка/ветвление → возврат результата.
 
 ### Конфигурация (обязательно)
@@ -189,6 +194,9 @@
 - В dev-режиме Vite проксирует `/api`, `/health`, `/mcp`, `/docs`, `/redoc`, `/openapi.json` на backend (`127.0.0.1:8000`); Nginx в dev проксирует те же системные пути на `backend:8000`, остальное — на `frontend:8080` (статика SPA).
 - В dev-стеке и edge Nginx, и frontend-nginx запускаются на `nginxinc/nginx-unprivileged:1.27-alpine` (non-root) и слушают порт `8080`; наружу опубликован `8080:8080`. `nginx/nginx.conf` — server-блок для `/etc/nginx/conf.d/default.conf`. `location = /metrics` возвращает `404`.
 - В `backend/.dockerignore` и `frontend/.dockerignore` исключены `.venv`, `node_modules`, кэши и `dist`, чтобы контекст сборки Docker оставался компактным.
+- **Alembic и JSONB:** при ручной/скриптовой генерации миграций с `JSONB` нужно добавлять в файл миграции `from sqlalchemy.dialects import postgresql` и использовать `postgresql.JSONB(astext_type=sa.Text())` (стандартный рендер может оставить `Text()` без префикса). Функциональные индексы рендерятся как `sa.literal_column('lower(email)')`; для `CheckConstraint` в миграциях имя передаётся коротким (`name='role_valid'`), convention сам добавит `ck_<table>_`.
+- **JSONB-колонки моделей:** для JSONB-полей с коллекцией задаём `default=list`/`default=dict` и `server_default=text("'[]'::jsonb")`/`text("'{}'::jsonb")`, чтобы значения корректно заполнялись и в ORM, и в SQL.
+- **`users.email` и `courses.slug`:** уникальность без учёта регистра обеспечивается функциональными индексами `uq_users_email_lower` / `uq_courses_slug_lower` на `lower(...)`; сами значения хранятся в исходном регистре (email) / нижнем регистре (slug после валидации).
 
 ---
 
@@ -203,6 +211,31 @@
   - Отзыв публикуется только после модерации (`status = approved`); флаг публикации не обходит модерацию.
   - Студент с записью в группе преподавателя может оценить его (1–5) и оставить комментарий. Одна актуальная оценка на пару «студент — преподаватель». Преподаватель видит только агрегаты без имён, завуч, директор и админ видят автора. Публичный рейтинг показывается только при `TEACHER_RATING_MIN_COUNT` оценках (по умолчанию 5). Текст комментария публикуется только после модерации; числовая оценка учитывается сразу.
   - Сотрудник может работать в нескольких филиалах (`staff_branch_access`, флаг `is_remote`); доступ админа ко всем филиалам — флагом `has_all_branches`.
+
+- **2026-12-24 — Замечания пользователя по оформлению кода:**
+  - `NAMING_CONVENTION` перенесена из `core/database.py` в `core/consts.py`.
+  - ORM-миксины вынесены в отдельный `app/core/mixins.py` (`UUIDPrimaryKeyMixin`, `TimestampMixin`), `core/database.py` оставлен для `Base`, `build_enum_check`, подключения и health-проверки БД.
+  - Константы перенесены в `consts.py`: `FORBIDDEN_FILENAME_CHARS`, `BYTES_IN_MEGABYTE`, `DEFAULT_ERROR_CODE`, `DEFAULT_ERROR_MESSAGE`, `SLUG_PATTERN`, `SLUG_ALLOWED_PATTERN`, `CYRILLIC_TRANSLITERATION`; `MODULE_NAMES` — в `app/modules/consts.py`; тестовые константы (`TEST_DATABASE_URL`, `TEST_REDIS_URL`, `TEST_UPLOAD_DIR`, `EXPECTED_TABLES`) — в `tests/consts.py`; `DUMMY_PASSWORD_HASH` переименован во внутренний `_dummy_password_hash`.
+  - Отступы приведены к правилу: пустая строка до и после блоков `if` и `for` (кроме первого/последнего блока в теле; после докстринга — обязательна), `if`/`elif`/`else` и `try`/`except`/`finally` пишутся слитно без пустых строк между ветвями. Проверено временным AST/строковым чекером (0 нарушений).
+  - В docstring'и всех 44 ORM-моделей добавлена секция `Attributes:` с назначением каждой колонки (включая `id`, `created_at`, `updated_at`), аналогично описаны поля Pydantic-схем (`TokenPayload`, `ApiKeyMaterial`, `ValidatedFile`, `HealthResponse`).
+  - Правила закреплены в `AGENTS.md` (раздел «Форматирование условий и блоков», «Разделение модулей внутри пакета», «Документация кода»).
+
+- **2026-12-24 — Замечание пользователя: перечисления переведены на `StrEnum`:**
+  - Все доменные перечисления (ранее `tuple[str, ...]` в `consts.py`) переведены на `enum.StrEnum`. Общие: `TokenType`, `UserRole`, `CreatedVia`, `LessonFormat`, `Locale` — в `app/core/types.py`; доменные — в `app/modules/<модуль>/types.py` (`DevicePlatform`, `StaffAccessLevel`, `CourseStatus`, `CourseDelivery`, `GroupStatus`, `GroupStudentStatus`, `GuardianLinkStatus`, `LessonStatus`, `LessonChangeRequestStatus`, `AttendanceStatus`, `MakeupStatus`, `MaterialType`, `SubmissionStatus`, `QuizStatus`, `QuestionType`, `QuizAttemptStatus`, `InvoiceStatus`, `PaymentMethod`, `SubscriptionStatus`, `LedgerEntryType`, `RecipientType`, `AccrualSourceType`, `AccrualStatus`, `PayrollPeriodStatus`, `LeadSource`, `LeadStatus`, `ModerationStatus`, `OutboxStatus`, `NotificationChannel`).
+  - `attendance/consts.py` оставлен только для `CHARGED_ATTENDANCE_STATUSES: frozenset[AttendanceStatus]`.
+  - Добавлена `build_enum_check(column, enum_type)` в `core/database.py`; все CHECK-ограничения моделей со статусами теперь строятся из enum'ов (SQL-expression не изменился, `alembic check` подтверждает отсутствие расхождений с миграциями).
+  - `TokenPayload.type` типизирован `TokenType`, в JWT записывается `token_type.value`.
+
+- **2026-12-24 — Этап 1: модели, миграции и ядро безопасности:**
+  - Созданы 12 доменных пакетов в `app/modules/` (`identity`, `organization`, `catalog`, `groups`, `schedule`, `attendance`, `learning`, `billing`, `compensation`, `crm`, `feedback`, `notifications`) с `types.py` (перечисления `StrEnum`), `consts.py` (при необходимости), `models.py` и публичными реэкспортами в `__init__.py`; всего **44 ORM-модели** по таблицам §18 (`users` … `telegram_links`). Нет ORM `relationship()` между модулями — только FK по строковым именам таблиц, чтобы модули не импортировали внутренние модели друг друга.
+  - В `app/core/database.py` добавлены `NAMING_CONVENTION`, миксины `UUIDPrimaryKeyMixin` (UUID PK, `gen_random_uuid()`) и `TimestampMixin` (`created_at`/`updated_at`). Партиальные уникальные индексы: активные преподаватели группы (`uq_group_teachers_active`, `uq_group_teachers_primary_active`), активная запись студента в группе (`uq_group_students_active_group_student`), активная пара родитель-студент (`uq_guardian_links_active_pair`), единственное списание на ссылку (`uq_subscription_ledger_charge_reference`), активные Telegram-привязки. Дополнительные поля реализации: `courses.owner_id` (владелец курса для «своих курсов» завуча), `invoices.branch_id`/`currency`, `subscriptions` без привязки к филиалу, `leads.anonymized_at`, `payments.currency`, `teacher_profiles.display_name` и др. (полные поля — в `app/modules/*/models.py`).
+  - Созданы **44 миграции Alembic** — по одной на таблицу, линейная цепочка в порядке внешних ключей (от `users` до `telegram_links`); `alembic/env.py` вызывает `import_all_models()`. Каждая `upgrade()` создаёт таблицу с ограничениями и индексами, `downgrade()` удаляет только эту таблицу.
+  - `app/core/security.py`: Argon2id через `pwdlib` (`hash_password_sync`/`hash_password`, `verify_password_sync`/`verify_password`, dummy-хэш и `verify_password_or_dummy` в ограниченном `ThreadPoolExecutor`); JWT access/refresh (`create_access_token`, `create_refresh_token`, `decode_token`, claims `sub/type/jti/fam/iat/exp` и опциональный `did`); API-ключи `shub_<32 urlsafe>` (генерация, SHA-256, префикс, проверка формата); SHA-256 токенов; суточный солёный `hash_ip` (IPv4/IPv6, нормализация); шифрование полей Fernet (`encrypt_field`/`decrypt_field`, `generate_field_encryption_key`). `TokenPayload`, `ApiKeyMaterial`, `ValidatedFile` — в `app/core/schemas.py`.
+  - `app/core/exceptions.py` (`AppError` и подклассы) и `app/core/utils.py` (`resolve_http_error`, `register_exception_handlers`) — единый формат `{"error":{"code","message","details"}}`, обработка `AppError`, `RequestValidationError` (без исходных значений), `HTTPException` и необработанных исключений (`500` без деталей); обработчики подключены в `app/main.py`.
+  - `app/core/reserved.py`: `slugify` (транслитерация кириллицы), `validate_slug` (3–64, `^[a-z0-9]+(-[a-z0-9]+)*$`, `RESERVED_SLUGS`), `validate_url`/`parse_url` (только `http`/`https`, без userinfo, пробелов и самоссылок на `BASE_URL`/localhost), `validate_password` (15–128), `validate_mime_type` и whitelist `ALLOWED_UPLOAD_MIME_TYPES`.
+  - `app/core/files.py`: `sanitize_filename`, `validate_file_upload` (размер/тип/расширение), `build_storage_key` (UUID + расширение), `resolve_storage_path` (защита от path traversal), `build_file_response_headers` (`attachment`, `filename*`, `nosniff`, `private, no-store`).
+  - Добавлены зависимости `pwdlib[argon2]`, `PyJWT`, `cryptography`; dev-значение `JWT_SECRET_KEY` в `config.py`/`.env.example`/`docker-compose.yml` удлинено до ≥32 байт (устранено предупреждение PyJWT).
+  - Проверено: `ruff format/check` чисто (включая миграции), `mypy app tests` — 0 ошибок (65 файлов), `radon cc app -s -n C` пусто, `pytest` — **37 passed** (`test_security.py`, `test_reserved.py`, `test_files.py`, `test_errors.py`, `test_models.py`, `test_health.py`); `alembic upgrade head` (44 шага), `alembic downgrade base`, 44× пошаговый `alembic downgrade -1`, повторный `upgrade head`, `alembic check` — `No new upgrade operations detected`; в БД 45 таблиц (44 + `alembic_version`); backend-образ пересобран, `GET /health` → `200 ok`.
 
 - **2026-12-24 — Этап 0: инфраструктурный скелет:**
   - Создан бэкенд: `backend/pyproject.toml` (ruff/mypy/pytest/radon), `app/main.py` (lifespan с закрытием пула PostgreSQL и Redis), `app/core/` (`config.py` с полным набором настроек §24, `consts.py`, `database.py`, `redis.py`, `storage.py`), `app/api/v1/` (`health.py`, `schemas.py`, `types.py`, `router.py`), асинхронный `alembic/env.py` и `alembic.ini`.
@@ -230,7 +263,8 @@
 
 - **Готово:**
   - Этап 0 — инфраструктурный скелет: FastAPI (`/health` с проверкой PostgreSQL, Redis и файлового хранилища), настройки §24, асинхронный Alembic, Vue 3 + TypeScript + Tailwind CSS v4 скелет с RU/EN, `mobile/` Flutter-скелет, `docker-compose.yml` (db, redis, backend, frontend, nginx, `./data/uploads`), `nginx/nginx.conf`, `.env.example`, `README.md`, `AGENTS.md`.
+  - Этап 1 — модели и ядро безопасности: 44 ORM-модели в 12 модулях, 44 миграции Alembic (по одной таблице), `core/security.py` (Argon2id, JWT, API-ключи, хэш IP, шифрование полей), единый формат ошибок, валидаторы slug/URL/пароля/MIME и файловые утилиты; 37 тестов проходят, миграции проверены upgrade/downgrade и `alembic check`.
   - `spec.md` — техническая спецификация v2 и поэтапный план (Этапы 0–21).
   - `AGENTS.md` — правила проекта, проверенные технические нюансы и журнал решений.
   - `README.md` — описание проекта, статус и инструкции запуска.
-- **Следующий шаг:** Этап 1 из `spec.md` — модели всех таблиц §18, миграции Alembic (по одной таблице), ядро безопасности (`core/security.py`), единый формат ошибок, валидация slug/URL/файлов.
+- **Следующий шаг:** Этап 2 из `spec.md` — rate limiting на Redis (Lua, заголовки, `429`, `Retry-After`), аутентификация web/mobile, refresh-ротация с reuse-детекцией, устройства, `GET /meta`, CLI `create_admin`, зависимости `require_auth(scope)` и `get_current_user`.

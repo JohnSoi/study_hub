@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import api_v1_router, health_router
-from app.core import API_V1_PREFIX, APP_VERSION, close_redis, dispose_engine, settings
+from app.core import API_V1_PREFIX, APP_VERSION, close_redis, dispose_engine, register_exception_handlers, settings
 
 
 @asynccontextmanager
@@ -55,6 +55,7 @@ def create_app() -> FastAPI:
         version=APP_VERSION,
         lifespan=lifespan,
     )
+    register_exception_handlers(application)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,

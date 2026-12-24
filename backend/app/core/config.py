@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     supported_locales: str = "ru,en"
 
     # Секреты и аутентификация
-    jwt_secret_key: str = "change-me-super-secret-jwt-key"
+    jwt_secret_key: str = "change-me-super-secret-jwt-key-at-least-32-bytes"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7

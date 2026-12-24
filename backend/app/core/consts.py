@@ -2,10 +2,150 @@
 Общие константы ядра приложения.
 """
 
-from typing import Literal
+import re
+from typing import Any, Literal
+
+from fastapi import status
 
 APP_VERSION: str = "0.1.0"
 API_V1_PREFIX: str = "/api/v1"
 UTF8_ENCODING: str = "utf-8"
 HEALTH_STATE_OK: Literal["ok"] = "ok"
 HEALTH_STATE_ERROR: Literal["error"] = "error"
+
+NAMING_CONVENTION: dict[str, str] = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+DEFAULT_ERROR_CODE: str = "http_error"
+DEFAULT_ERROR_MESSAGE: str = "Ошибка запроса."
+
+HTTP_ERROR_DEFAULTS: dict[int, dict[str, str]] = {
+    status.HTTP_400_BAD_REQUEST: {"code": "bad_request", "message": "Некорректный запрос."},
+    status.HTTP_401_UNAUTHORIZED: {"code": "unauthorized", "message": "Требуется аутентификация."},
+    status.HTTP_403_FORBIDDEN: {"code": "forbidden", "message": "Недостаточно прав."},
+    status.HTTP_404_NOT_FOUND: {"code": "not_found", "message": "Ресурс не найден."},
+    status.HTTP_405_METHOD_NOT_ALLOWED: {"code": "method_not_allowed", "message": "Метод не поддерживается."},
+    status.HTTP_409_CONFLICT: {"code": "conflict", "message": "Конфликт состояния ресурса."},
+    status.HTTP_412_PRECONDITION_FAILED: {
+        "code": "precondition_failed",
+        "message": "Ресурс был изменён другим запросом.",
+    },
+    status.HTTP_413_CONTENT_TOO_LARGE: {"code": "payload_too_large", "message": "Слишком большой запрос."},
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {"code": "validation_error", "message": "Некорректные данные запроса."},
+    status.HTTP_429_TOO_MANY_REQUESTS: {"code": "rate_limit_exceeded", "message": "Слишком много запросов."},
+    status.HTTP_500_INTERNAL_SERVER_ERROR: {"code": "internal_error", "message": "Внутренняя ошибка сервера."},
+    status.HTTP_503_SERVICE_UNAVAILABLE: {"code": "service_unavailable", "message": "Сервис временно недоступен."},
+}
+DEFAULT_HTTP_DETAILS: dict[str, Any] = {}
+
+PASSWORD_MIN_LENGTH: int = 15
+PASSWORD_MAX_LENGTH: int = 128
+DUMMY_PASSWORD: str = "studyhub-dummy-password-for-timing-equalization"
+
+SLUG_MIN_LENGTH: int = 3
+SLUG_MAX_LENGTH: int = 64
+SLUG_PATTERN: re.Pattern[str] = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+SLUG_ALLOWED_PATTERN: re.Pattern[str] = re.compile(r"[^a-z0-9]+")
+CYRILLIC_TRANSLITERATION: dict[str, str] = {
+    "а": "a",
+    "б": "b",
+    "в": "v",
+    "г": "g",
+    "д": "d",
+    "е": "e",
+    "ё": "e",
+    "ж": "zh",
+    "з": "z",
+    "и": "i",
+    "й": "y",
+    "к": "k",
+    "л": "l",
+    "м": "m",
+    "н": "n",
+    "о": "o",
+    "п": "p",
+    "р": "r",
+    "с": "s",
+    "т": "t",
+    "у": "u",
+    "ф": "f",
+    "х": "kh",
+    "ц": "ts",
+    "ч": "ch",
+    "ш": "sh",
+    "щ": "sch",
+    "ъ": "",
+    "ы": "y",
+    "ь": "",
+    "э": "e",
+    "ю": "yu",
+    "я": "ya",
+}
+RESERVED_SLUGS: frozenset[str] = frozenset(
+    {
+        "admin",
+        "api",
+        "assets",
+        "auth",
+        "branches",
+        "calendar",
+        "courses",
+        "devices",
+        "docs",
+        "feed",
+        "groups",
+        "health",
+        "invoices",
+        "leads",
+        "login",
+        "logout",
+        "mcp",
+        "me",
+        "meta",
+        "metrics",
+        "moderation",
+        "notifications",
+        "openapi.json",
+        "payments",
+        "public",
+        "redoc",
+        "refresh",
+        "register",
+        "reviews",
+        "static",
+        "teachers",
+    }
+)
+
+URL_MAX_LENGTH: int = 2048
+ALLOWED_URL_SCHEMES: frozenset[str] = frozenset({"http", "https"})
+
+FILENAME_MAX_LENGTH: int = 255
+FORBIDDEN_FILENAME_CHARS: frozenset[str] = frozenset('<>:"|?*')
+BYTES_IN_MEGABYTE: int = 1024 * 1024
+ALLOWED_UPLOAD_MIME_TYPES: dict[str, frozenset[str]] = {
+    "application/pdf": frozenset({".pdf"}),
+    "application/msword": frozenset({".doc"}),
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": frozenset({".docx"}),
+    "application/vnd.ms-excel": frozenset({".xls"}),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": frozenset({".xlsx"}),
+    "application/vnd.ms-powerpoint": frozenset({".ppt"}),
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": frozenset({".pptx"}),
+    "text/plain": frozenset({".txt"}),
+    "text/csv": frozenset({".csv"}),
+    "image/jpeg": frozenset({".jpg", ".jpeg"}),
+    "image/png": frozenset({".png"}),
+    "image/gif": frozenset({".gif"}),
+    "image/webp": frozenset({".webp"}),
+    "application/zip": frozenset({".zip"}),
+    "audio/mpeg": frozenset({".mp3"}),
+    "video/mp4": frozenset({".mp4"}),
+}
+
+API_KEY_ALPHABET: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+IP_HASH_SEPARATOR: str = ":"

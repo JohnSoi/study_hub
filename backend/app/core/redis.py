@@ -32,7 +32,6 @@ async def check_redis() -> bool:
     """
     try:
         pong: bool = await cast(Awaitable[bool], redis_client.ping())
-
     except Exception:
         return False
 
