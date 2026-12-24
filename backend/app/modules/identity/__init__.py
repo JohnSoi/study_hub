@@ -17,7 +17,18 @@ from .schemas import (
     TokenResponse,
     UserResponse,
 )
-from .services import create_admin_account, get_user_by_id
+from .services import (
+    anonymize_user_account,
+    anonymize_user_devices,
+    count_active_admins,
+    create_admin_account,
+    create_user_account,
+    get_user_by_id,
+    list_user_devices,
+    list_users,
+    revoke_all_user_sessions,
+    update_user_account,
+)
 from .types import DevicePlatform, RefreshTokenStatus
 
 if TYPE_CHECKING:
@@ -54,7 +65,15 @@ __all__ = [
     "User",
     "UserDevice",
     "UserResponse",
+    "anonymize_user_account",
+    "anonymize_user_devices",
     "auth_router",
+    "count_active_admins",
     "create_admin_account",
+    "create_user_account",
     "get_user_by_id",
+    "list_user_devices",
+    "list_users",
+    "revoke_all_user_sessions",
+    "update_user_account",
 ]

@@ -15,8 +15,11 @@ TEST_ENV_DEFAULTS: dict[str, str] = {
     "PUBLIC_RATE_LIMIT": "1000",
     "PUBLIC_RATE_WINDOW_SECONDS": "60",
     "PASSWORD_ATTEMPT_LIMIT": "1000",
+    "BRANCH_CLOSURE_CHECK_INTERVAL_SECONDS": "3600",
 }
 TEST_USER_EMAIL_PATTERN: str = "test-%@example.com"
+TEST_BRANCH_NAME_PATTERN: str = "test-%"
+TEST_COURSE_SLUG_PATTERN: str = "test-%"
 TEST_PASSWORD: str = "valid-password-12345"
 TEST_NEW_PASSWORD: str = "new-password-12345"
 TEST_REFRESH_COOKIE_NAME: str = "refresh_token"

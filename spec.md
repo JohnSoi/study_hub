@@ -733,7 +733,7 @@ Retention аудита определяется retention Loki (по умолч�
 |---|---|
 | Auth | `POST /auth/register` (только студент, `extra="forbid"`), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `POST /auth/change-password`, `GET /auth/devices`, `DELETE /auth/devices/{device_id}` |
 | Публичное | `GET /public/courses`, `GET /public/courses/{slug}`, `GET /public/upcoming-groups`, `GET /public/branches`, `GET /public/teachers`, `GET /public/teachers/{id}`, `GET /public/reviews`, `POST /public/leads`, `POST /public/reviews` (с модерацией) |
-| Филиалы | `GET/POST /branches`, `GET/PATCH /branches/{id}`, `POST /branches/{id}/close`, `POST /branches/{id}/reopen`, `GET/POST /branches/{id}/staff`, `PATCH /staff-access/{id}` |
+| Филиалы | `GET/POST /branches`, `GET/PATCH /branches/{id}`, `POST /branches/{id}/close`, `POST /branches/{id}/reopen`, `GET/POST /branches/{id}/staff`, `PATCH /staff-access/{id}`, `GET /branches/{id}/features`, `PUT /branches/{id}/features/{feature_key}` |
 | Пользователи | `GET/POST /admin/users`, `PATCH /admin/users/{id}` (роли в пределах прав), `GET /admin/users/{id}/export`, `POST /admin/users/{id}/anonymize` |
 | Курсы и планы | `GET/POST /courses`, `GET/PATCH /courses/{id}`, `GET/POST /courses/{id}/plan-items`, `PATCH/DELETE /plan-items/{id}`, `POST /courses/{id}/plan-versions`, `GET/POST /courses/{id}/subscription-plans` |
 | Преподаватели | `GET/PATCH /teachers/{id}/profile` (редактирует сам), `POST /teachers/{id}/profile/publish` и `/unpublish` (завуч, админ, директор), `GET /teachers/{id}/rates`, `POST /teachers/{id}/rates` |
@@ -916,6 +916,7 @@ MAKEUP_CANCEL_HOURS=2
 LEAD_RETENTION_DAYS=365
 DEFAULT_MEETING_LINK_LEAD_MINUTES=30
 CALENDAR_TOKEN_TTL_DAYS=365
+BRANCH_CLOSURE_CHECK_INTERVAL_SECONDS=60
 
 # Уведомления
 FCM_CREDENTIALS_PATH=                # путь к JSON сервисного аккаунта Firebase

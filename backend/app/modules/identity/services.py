@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -252,6 +252,215 @@ async def create_admin_account(
         role=UserRole.ADMIN,
         has_all_branches=True,
     )
+
+
+async def list_users(
+    session: AsyncSession,
+    *,
+    user_ids: frozenset[UUID] | None = None,
+    search: str | None = None,
+    exclude_roles: frozenset[str] | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[list[User], int]:
+    """
+    Возвращает страницу пользователей с фильтрами для административных списков.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        user_ids: Необязательное множество UUID для ограничения выборки.
+        search: Необязательная подстрока для поиска по email или ФИО.
+        exclude_roles: Необязательное множество ролей, исключаемых из выборки.
+        limit: Максимальное число записей на странице.
+        offset: Смещение страницы.
+
+    Returns:
+        tuple[list[User], int]: Пользователи страницы и общее число подходящих записей.
+
+    Notes:
+        Если `user_ids` передан пустым множеством, возвращается пустой результат
+        без запроса к БД. Поиск нечувствителен к регистру.
+
+    Examples:
+        >>> users, total = await list_users(session, limit=20, offset=0)
+    """
+    conditions: list[Any] = []
+
+    if user_ids is not None:
+        if not user_ids:
+            return [], 0
+
+        conditions.append(User.id.in_(user_ids))
+
+    if exclude_roles:
+        conditions.append(User.role.notin_(exclude_roles))
+
+    if search is not None and search.strip():
+        pattern: str = f"%{search.strip()}%"
+        conditions.append(or_(User.email.ilike(pattern), User.full_name.ilike(pattern)))
+
+    count_statement: Any = select(func.count()).select_from(User).where(*conditions)
+    count_result: Any = await session.execute(count_statement)
+    total: int = int(count_result.scalar_one())
+    statement: Any = select(User).where(*conditions).order_by(User.created_at.desc()).limit(limit).offset(offset)
+    result: Any = await session.execute(statement)
+    users: list[User] = list(result.scalars().all())
+
+    return users, total
+
+
+async def count_active_admins(
+    session: AsyncSession,
+    *,
+    excluding_user_id: UUID | None = None,
+) -> int:
+    """
+    Считает активных администраторов системы.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        excluding_user_id: Необязательный UUID пользователя, исключаемого из подсчёта.
+
+    Returns:
+        int: Количество активных пользователей с ролью `admin`.
+
+    Notes:
+        Используется для защиты последнего администратора от деактивации
+        или смены роли.
+
+    Examples:
+        >>> admins_count = await count_active_admins(session, excluding_user_id=user_id)
+    """
+    statement: Any = (
+        select(func.count())
+        .select_from(User)
+        .where(
+            User.role == UserRole.ADMIN.value,
+            User.is_active.is_(True),
+        )
+    )
+
+    if excluding_user_id is not None:
+        statement = statement.where(User.id != excluding_user_id)
+
+    result: Any = await session.execute(statement)
+
+    return int(result.scalar_one())
+
+
+async def update_user_account(
+    session: AsyncSession,
+    user: User,
+    *,
+    full_name: str | None = None,
+    role: UserRole | None = None,
+    is_active: bool | None = None,
+    password: str | None = None,
+) -> User:
+    """
+    Обновляет административные поля пользователя.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        user: Изменяемый пользователь.
+        full_name: Новое полное имя или `None`, если не меняется.
+        role: Новая роль или `None`, если не меняется.
+        is_active: Новый признак активности или `None`, если не меняется.
+        password: Новый пароль (минимум 15 символов) или `None`.
+
+    Returns:
+        User: Обновлённый пользователь.
+
+    Raises:
+        UnprocessableError: Если имя некорректно.
+        InvalidPasswordError: Если новый пароль не соответствует требованиям.
+
+    Notes:
+        При назначении роли `admin` выставляется `has_all_branches=True`,
+        при смене на другую роль — `False`. Отзыв Redis-сессий выполняет
+        вызывающий слой при необходимости.
+
+    Examples:
+        >>> user = await update_user_account(session, user, full_name="Новое Имя")
+    """
+
+    if full_name is not None:
+        user.full_name = normalize_full_name(full_name)
+
+    if role is not None:
+        user.role = role.value
+        user.has_all_branches = role == UserRole.ADMIN
+
+    if is_active is not None:
+        user.is_active = is_active
+
+    if password is not None:
+        validate_password(password)
+        user.password_hash = await hash_password(password)
+
+    await session.commit()
+    await session.refresh(user)
+
+    return user
+
+
+async def anonymize_user_account(session: AsyncSession, user: User) -> User:
+    """
+    Обезличивает персональные данные пользователя с сохранением истории.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        user: Обезличиваемый пользователь.
+
+    Returns:
+        User: Обновлённый неактивный пользователь с обезличенными полями.
+
+    Notes:
+        Email и имя заменяются нейтральными значениями, вход блокируется
+        (невалидный хеш пароля), роль сохраняется для истории финансовых
+        и учебных записей.
+
+    Examples:
+        >>> user = await anonymize_user_account(session, user)
+    """
+    user.email = f"anonymized-{uuid4().hex}@invalid.local"
+    user.full_name = "Анонимизированный пользователь"
+    user.password_hash = f"disabled-{uuid4().hex}"
+    user.is_active = False
+    user.has_all_branches = False
+    await session.commit()
+    await session.refresh(user)
+
+    return user
+
+
+async def anonymize_user_devices(session: AsyncSession, user_id: UUID) -> None:
+    """
+    Обезличивает идентификаторы устройств пользователя и отзывает их.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        user_id: UUID пользователя.
+
+    Notes:
+        Очищает `fcm_token` и `app_version`, заменяет `device_id` случайным
+        значением и выставляет `revoked_at`.
+
+    Examples:
+        >>> await anonymize_user_devices(session, user.id)
+    """
+    statement: Any = select(UserDevice).where(UserDevice.user_id == user_id)
+    result: Any = await session.execute(statement)
+    devices: list[UserDevice] = list(result.scalars().all())
+    now: datetime = datetime.now(UTC)
+
+    for device in devices:
+        device.device_id = f"anon-{uuid4().hex}"
+        device.fcm_token = None
+        device.app_version = None
+        device.revoked_at = now
+
+    await session.commit()
 
 
 async def authenticate_user(session: AsyncSession, *, email: str, password: str) -> User:
@@ -887,8 +1096,11 @@ async def revoke_user_device(session: AsyncSession, user: User, device_id: str) 
 
 
 __all__ = [
+    "anonymize_user_account",
+    "anonymize_user_devices",
     "authenticate_user",
     "change_user_password",
+    "count_active_admins",
     "create_admin_account",
     "create_user_account",
     "get_refresh_session",
@@ -896,6 +1108,7 @@ __all__ = [
     "get_user_by_id",
     "issue_session",
     "list_user_devices",
+    "list_users",
     "register_or_update_device",
     "register_student",
     "revoke_all_user_sessions",
@@ -904,6 +1117,7 @@ __all__ = [
     "revoke_user_device",
     "rotate_session",
     "save_refresh_session",
+    "update_user_account",
     "update_user_profile",
     "validate_refresh_context",
 ]

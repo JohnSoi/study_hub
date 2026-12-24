@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     lead_retention_days: int = 365
     default_meeting_link_lead_minutes: int = 30
     calendar_token_ttl_days: int = 365
+    branch_closure_check_interval_seconds: int = 60
 
     # Уведомления
     fcm_credentials_path: str = ""

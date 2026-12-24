@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from redis import Redis
 
 from tests.consts import (
+    TEST_BRANCH_NAME_PATTERN,
+    TEST_COURSE_SLUG_PATTERN,
     TEST_DATABASE_DSN,
     TEST_DATABASE_URL,
     TEST_ENV_DEFAULTS,
@@ -40,13 +42,27 @@ def _clear_auth_redis(redis_conn: Redis) -> None:
         redis_conn.delete(*keys)
 
 
-def _cleanup_test_users() -> None:
-    """Удаляет тестовых пользователей (и каскадные записи) из тестовой БД."""
+def _cleanup_test_data() -> None:
+    """Удаляет тестовые филиалы, группы, курсы, события и пользователей из тестовой БД."""
 
     async def cleanup() -> None:
         connection = await asyncpg.connect(TEST_DATABASE_DSN)
 
         try:
+            await connection.execute(
+                "DELETE FROM groups WHERE branch_id IN (SELECT id FROM branches WHERE name LIKE $1)",
+                TEST_BRANCH_NAME_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM outbox_events WHERE payload->>'branch_id' IN "
+                "(SELECT id::text FROM branches WHERE name LIKE $1)",
+                TEST_BRANCH_NAME_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM courses WHERE slug LIKE $1",
+                TEST_COURSE_SLUG_PATTERN,
+            )
+            await connection.execute("DELETE FROM branches WHERE name LIKE $1", TEST_BRANCH_NAME_PATTERN)
             await connection.execute("DELETE FROM users WHERE email LIKE $1", TEST_USER_EMAIL_PATTERN)
         finally:
             await connection.close()
@@ -73,4 +89,4 @@ def auth_client(client: TestClient) -> Iterator[TestClient]:
     client.cookies.clear()
     _clear_auth_redis(redis_conn)
     redis_conn.close()
-    _cleanup_test_users()
+    _cleanup_test_data()

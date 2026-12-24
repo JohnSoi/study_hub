@@ -2,14 +2,16 @@
 Точка входа FastAPI-приложения StudyHub.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import api_v1_router, health_router
 from app.core import API_V1_PREFIX, APP_VERSION, close_redis, dispose_engine, register_exception_handlers, settings
+from app.modules.organization import run_branch_closure_worker
 
 
 @asynccontextmanager
@@ -24,15 +26,25 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         None: Управление возвращается приложению на время его работы.
 
     Notes:
-        На остановке закрываются пул PostgreSQL и соединения Redis.
+        На запуске стартует фоновая проверка дат закрытия филиалов; на остановке
+        задача отменяется, закрываются пул PostgreSQL и соединения Redis.
 
     Examples:
         >>> async with lifespan(app):
         ...     pass
     """
-    yield
-    await dispose_engine()
-    await close_redis()
+    closure_task: asyncio.Task[None] = asyncio.create_task(run_branch_closure_worker())
+
+    try:
+        yield
+    finally:
+        closure_task.cancel()
+
+        with suppress(asyncio.CancelledError):
+            await closure_task
+
+        await dispose_engine()
+        await close_redis()
 
 
 def create_app() -> FastAPI:
