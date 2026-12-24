@@ -731,7 +731,7 @@ Retention аудита определяется retention Loki (по умолч�
 
 | Группа | Основные эндпоинты |
 |---|---|
-| Auth | `POST /auth/register` (только студент, `extra="forbid"`), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `GET/DELETE /auth/devices` |
+| Auth | `POST /auth/register` (только студент, `extra="forbid"`), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `POST /auth/change-password`, `GET /auth/devices`, `DELETE /auth/devices/{device_id}` |
 | Публичное | `GET /public/courses`, `GET /public/courses/{slug}`, `GET /public/upcoming-groups`, `GET /public/branches`, `GET /public/teachers`, `GET /public/teachers/{id}`, `GET /public/reviews`, `POST /public/leads`, `POST /public/reviews` (с модерацией) |
 | Филиалы | `GET/POST /branches`, `GET/PATCH /branches/{id}`, `POST /branches/{id}/close`, `POST /branches/{id}/reopen`, `GET/POST /branches/{id}/staff`, `PATCH /staff-access/{id}` |
 | Пользователи | `GET/POST /admin/users`, `PATCH /admin/users/{id}` (роли в пределах прав), `GET /admin/users/{id}/export`, `POST /admin/users/{id}/anonymize` |

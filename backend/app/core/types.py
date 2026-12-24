@@ -91,3 +91,29 @@ class Locale(StrEnum):
 
     RU = "ru"
     EN = "en"
+
+
+class RateLimitScope(StrEnum):
+    """
+    Сценарий применения rate limiting.
+
+    Notes:
+        Значение используется для выбора префикса Redis-ключа из
+        `RATE_LIMIT_KEY_PREFIXES`.
+
+    Examples:
+        >>> RateLimitScope.AUTH.value
+        'auth'
+    """
+
+    PUBLIC = "public"
+    AUTH = "auth"
+    USER = "user"
+    API_KEY = "api_key"
+    API_KEY_CREATE = "api_key_create"
+    UPLOAD = "upload"
+    QUIZ_START = "quiz_start"
+    REQUEST = "request"
+    MAKEUP = "makeup"
+    PASSWORD_ATTEMPT = "password_attempt"
+    REDIRECT = "redirect"

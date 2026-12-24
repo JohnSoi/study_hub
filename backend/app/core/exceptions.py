@@ -30,12 +30,14 @@ class AppError(Exception):
         code: str | None = None,
         details: dict[str, Any] | None = None,
         status_code: int | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         """Инициализирует исключение, подставляя значения класса по умолчанию."""
         self.message: str = message if message is not None else self.default_message
         self.code: str = code if code is not None else self.code
         self.details: dict[str, Any] = details if details is not None else {}
         self.status_code: int = status_code if status_code is not None else self.status_code
+        self.headers: dict[str, str] = headers if headers is not None else {}
         super().__init__(self.message)
 
 
@@ -301,3 +303,36 @@ class FieldEncryptionError(AppError):
     status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
     code: str = "field_encryption_error"
     default_message: str = "Не удалось обработать защищённое поле."
+
+
+class InvalidCredentialsError(AuthenticationError):
+    """
+    Ошибка неверных учётных данных или неактивного аккаунта (`401`).
+
+    Notes:
+        Одинаковый ответ используется для неверного пароля, несуществующего
+        email и неактивного аккаунта, чтобы не раскрывать наличие учётной записи.
+
+    Examples:
+        >>> raise InvalidCredentialsError()
+    """
+
+    code: str = "invalid_credentials"
+    default_message: str = "Неверный email или пароль."
+
+
+class RateLimitError(AppError):
+    """
+    Ошибка превышения лимита запросов (`429`).
+
+    Notes:
+        Заголовки лимита и `Retry-After` передаются в `headers` и попадают
+        в HTTP-ответ через обработчик `AppError`.
+
+    Examples:
+        >>> raise RateLimitError(headers={"Retry-After": "10"})
+    """
+
+    status_code: int = status.HTTP_429_TOO_MANY_REQUESTS
+    code: str = "rate_limit_exceeded"
+    default_message: str = "Слишком много запросов."

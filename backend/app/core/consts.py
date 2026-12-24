@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from fastapi import status
 
+from .types import RateLimitScope
+
 APP_VERSION: str = "0.1.0"
 API_V1_PREFIX: str = "/api/v1"
 UTF8_ENCODING: str = "utf-8"
@@ -149,3 +151,33 @@ ALLOWED_UPLOAD_MIME_TYPES: dict[str, frozenset[str]] = {
 
 API_KEY_ALPHABET: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 IP_HASH_SEPARATOR: str = ":"
+
+RATE_LIMIT_HEADER_LIMIT: str = "X-RateLimit-Limit"
+RATE_LIMIT_HEADER_REMAINING: str = "X-RateLimit-Remaining"
+RATE_LIMIT_HEADER_RESET: str = "X-RateLimit-Reset"
+RETRY_AFTER_HEADER: str = "Retry-After"
+RATE_LIMIT_KEY_PREFIXES: dict[RateLimitScope, str] = {
+    RateLimitScope.PUBLIC: "rl:public:",
+    RateLimitScope.AUTH: "rl:auth:",
+    RateLimitScope.USER: "rl:user:",
+    RateLimitScope.API_KEY: "rl:apikey:",
+    RateLimitScope.API_KEY_CREATE: "rl:apikey:create:",
+    RateLimitScope.UPLOAD: "rl:upload:",
+    RateLimitScope.QUIZ_START: "rl:quiz:start:",
+    RateLimitScope.REQUEST: "rl:request:",
+    RateLimitScope.MAKEUP: "rl:makeup:",
+    RateLimitScope.PASSWORD_ATTEMPT: "rl:pwd:",
+    RateLimitScope.REDIRECT: "rl:redir:",
+}
+RATE_LIMIT_LUA_SCRIPT: str = """
+local now = redis.call('TIME')
+local now_seconds = tonumber(now[1])
+local current = redis.call('INCR', KEYS[1])
+local ttl = redis.call('TTL', KEYS[1])
+if current == 1 or ttl < 0 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+    ttl = tonumber(ARGV[1])
+end
+local reset_at = now_seconds + ttl
+return {current, ttl, reset_at}
+"""

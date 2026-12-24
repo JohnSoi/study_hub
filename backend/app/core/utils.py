@@ -16,6 +16,33 @@ from .exceptions import AppError
 logger = logging.getLogger(__name__)
 
 
+def get_rate_limit_headers(request: Request) -> dict[str, str]:
+    """
+    Возвращает сохранённые в состоянии запроса заголовки rate limit.
+
+    Args:
+        request: Текущий HTTP-запрос FastAPI.
+
+    Returns:
+        dict[str, str]: Заголовки лимита, сохранённые зависимостью rate limit,
+        либо пустой словарь.
+
+    Notes:
+        Позволяет сохранять `X-RateLimit-*` и `Retry-After` на ответах,
+        сформированных обработчиками исключений.
+
+    Examples:
+        >>> get_rate_limit_headers(request)
+        {}
+    """
+    stored: Any = getattr(request.state, "rate_limit_headers", None)
+
+    if not isinstance(stored, dict):
+        return {}
+
+    return {str(key): str(value) for key, value in stored.items()}
+
+
 def resolve_http_error(status_code: int, detail: Any = None) -> dict[str, Any]:
     """
     Формирует тело ошибки единого формата по HTTP-статусу и деталям.
@@ -61,7 +88,7 @@ def resolve_http_error(status_code: int, detail: Any = None) -> dict[str, Any]:
     return {"error": error}
 
 
-async def _app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
+async def _app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     """Преобразует доменное исключение в JSON-ответ единого формата."""
     content: dict[str, Any] = {
         "error": {
@@ -70,11 +97,13 @@ async def _app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
             "details": exc.details,
         }
     }
+    headers: dict[str, str] = get_rate_limit_headers(request)
+    headers.update(exc.headers)
 
-    return JSONResponse(status_code=exc.status_code, content=content)
+    return JSONResponse(status_code=exc.status_code, content=content, headers=headers or None)
 
 
-async def _validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+async def _validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Преобразует ошибку валидации Pydantic в единый формат без исходных значений."""
     fields: list[dict[str, str]] = []
 
@@ -95,23 +124,37 @@ async def _validation_error_handler(_request: Request, exc: RequestValidationErr
             "details": {"fields": fields},
         }
     }
+    headers: dict[str, str] = get_rate_limit_headers(request)
 
-    return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content=content)
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content=content,
+        headers=headers or None,
+    )
 
 
-async def _http_error_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+async def _http_error_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     """Преобразует `HTTPException` Starlette/FastAPI в единый формат ошибки."""
     content: dict[str, Any] = resolve_http_error(exc.status_code, exc.detail)
+    headers: dict[str, str] = get_rate_limit_headers(request)
 
-    return JSONResponse(status_code=exc.status_code, content=content, headers=exc.headers)
+    if exc.headers:
+        headers.update(exc.headers)
+
+    return JSONResponse(status_code=exc.status_code, content=content, headers=headers or None)
 
 
-async def _unhandled_error_handler(_request: Request, exc: Exception) -> JSONResponse:
+async def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Логирует необработанное исключение и возвращает безопасный ответ `500`."""
     logger.exception("studyhub.internal_error", exc_info=exc)
     content: dict[str, Any] = resolve_http_error(status.HTTP_500_INTERNAL_SERVER_ERROR)
+    headers: dict[str, str] = get_rate_limit_headers(request)
 
-    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content=content)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content=content,
+        headers=headers or None,
+    )
 
 
 def register_exception_handlers(app: FastAPI) -> None:

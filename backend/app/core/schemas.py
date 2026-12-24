@@ -6,6 +6,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from .consts import (
+    RATE_LIMIT_HEADER_LIMIT,
+    RATE_LIMIT_HEADER_REMAINING,
+    RATE_LIMIT_HEADER_RESET,
+    RETRY_AFTER_HEADER,
+)
 from .types import TokenType
 
 
@@ -90,3 +96,59 @@ class ValidatedFile(BaseModel):
     extension: str
     mime_type: str
     size_bytes: int
+
+
+class RateLimitResult(BaseModel):
+    """
+    Результат проверки rate limit по ключу.
+
+    Attributes:
+        allowed: Разрешён ли запрос в пределах лимита.
+        limit: Максимальное число запросов в окне.
+        remaining: Остаток запросов в текущем окне (не меньше нуля).
+        reset: Unix-время окончания текущего окна (UTC, секунды).
+        retry_after: Через сколько секунд повторить запрос при `429`.
+
+    Notes:
+        Заголовки `X-RateLimit-*` строятся из этих полей; `Retry-After`
+        добавляется только при отказе.
+
+    Examples:
+        >>> result.remaining
+        0
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    allowed: bool
+    limit: int
+    remaining: int
+    reset: int
+    retry_after: int | None = None
+
+    def build_headers(self) -> dict[str, str]:
+        """
+        Формирует HTTP-заголовки rate limit для ответа.
+
+        Returns:
+            dict[str, str]: Заголовки `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
+            `X-RateLimit-Reset` и (при отказе) `Retry-After`.
+
+        Notes:
+            Заголовки добавляются и к успешным ответам, и к ответам `429`.
+
+        Examples:
+            >>> headers = result.build_headers()
+            >>> headers["X-RateLimit-Limit"] == str(result.limit)
+            True
+        """
+        headers: dict[str, str] = {
+            RATE_LIMIT_HEADER_LIMIT: str(self.limit),
+            RATE_LIMIT_HEADER_REMAINING: str(self.remaining),
+            RATE_LIMIT_HEADER_RESET: str(self.reset),
+        }
+
+        if self.retry_after is not None:
+            headers[RETRY_AFTER_HEADER] = str(self.retry_after)
+
+        return headers

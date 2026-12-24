@@ -6,8 +6,26 @@ import tempfile
 from pathlib import Path
 
 TEST_DATABASE_URL: str = "postgresql+asyncpg://studyhub:studyhub@127.0.0.1:15432/studyhub"
+TEST_DATABASE_DSN: str = "postgresql://studyhub:studyhub@127.0.0.1:15432/studyhub"
 TEST_REDIS_URL: str = "redis://127.0.0.1:16379/0"
 TEST_UPLOAD_DIR: Path = Path(tempfile.gettempdir()) / "studyhub-test-uploads"
+TEST_ENV_DEFAULTS: dict[str, str] = {
+    "AUTH_RATE_LIMIT": "1000",
+    "AUTH_RATE_WINDOW_SECONDS": "60",
+    "PUBLIC_RATE_LIMIT": "1000",
+    "PUBLIC_RATE_WINDOW_SECONDS": "60",
+    "PASSWORD_ATTEMPT_LIMIT": "1000",
+}
+TEST_USER_EMAIL_PATTERN: str = "test-%@example.com"
+TEST_PASSWORD: str = "valid-password-12345"
+TEST_NEW_PASSWORD: str = "new-password-12345"
+TEST_REFRESH_COOKIE_NAME: str = "refresh_token"
+TEST_HEADER_LIMIT: str = "X-RateLimit-Limit"
+TEST_HEADER_REMAINING: str = "X-RateLimit-Remaining"
+TEST_HEADER_RESET: str = "X-RateLimit-Reset"
+TEST_HEADER_RETRY_AFTER: str = "Retry-After"
+TEST_ACCESS_SCOPE: str = "courses:read"
+TEST_BACKEND_DIR: Path = Path(__file__).resolve().parents[1]
 
 EXPECTED_TABLES: frozenset[str] = frozenset(
     {

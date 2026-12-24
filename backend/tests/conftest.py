@@ -1,12 +1,76 @@
 """
-Общие настройки интеграционных тестов StudyHub.
+Общие настройки и фикстуры интеграционных тестов StudyHub.
 """
 
+import asyncio
 import os
+from collections.abc import Iterator
 
-from tests.consts import TEST_DATABASE_URL, TEST_REDIS_URL, TEST_UPLOAD_DIR
+import asyncpg
+import pytest
+from fastapi.testclient import TestClient
+from redis import Redis
+
+from tests.consts import (
+    TEST_DATABASE_DSN,
+    TEST_DATABASE_URL,
+    TEST_ENV_DEFAULTS,
+    TEST_REDIS_URL,
+    TEST_UPLOAD_DIR,
+    TEST_USER_EMAIL_PATTERN,
+)
+
+for env_name, env_value in TEST_ENV_DEFAULTS.items():
+    os.environ.setdefault(env_name, env_value)
 
 TEST_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("DATABASE_URL", TEST_DATABASE_URL)
 os.environ.setdefault("REDIS_URL", TEST_REDIS_URL)
 os.environ.setdefault("UPLOAD_DIR", str(TEST_UPLOAD_DIR))
+
+
+def _clear_auth_redis(redis_conn: Redis) -> None:
+    """Удаляет ключи refresh-сессий и rate limit из тестового Redis."""
+    keys: list[str] = []
+
+    for pattern in ("refresh:*", "rl:*"):
+        keys.extend(str(key) for key in redis_conn.scan_iter(match=pattern))
+
+    if keys:
+        redis_conn.delete(*keys)
+
+
+def _cleanup_test_users() -> None:
+    """Удаляет тестовых пользователей (и каскадные записи) из тестовой БД."""
+
+    async def cleanup() -> None:
+        connection = await asyncpg.connect(TEST_DATABASE_DSN)
+
+        try:
+            await connection.execute("DELETE FROM users WHERE email LIKE $1", TEST_USER_EMAIL_PATTERN)
+        finally:
+            await connection.close()
+
+    asyncio.run(cleanup())
+
+
+@pytest.fixture(scope="session")
+def client() -> Iterator[TestClient]:
+    """Создаёт единый TestClient с запущенным lifespan приложения на сессию тестов."""
+    from app.main import app
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def auth_client(client: TestClient) -> Iterator[TestClient]:
+    """Очищает Redis, cookie и тестовых пользователей до и после теста."""
+    redis_conn: Redis = Redis.from_url(TEST_REDIS_URL, decode_responses=True)
+    _clear_auth_redis(redis_conn)
+    client.cookies.clear()
+    yield client
+    client.cookies.clear()
+    _clear_auth_redis(redis_conn)
+    redis_conn.close()
+    _cleanup_test_users()

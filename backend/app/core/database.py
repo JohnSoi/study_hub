@@ -2,6 +2,7 @@
 Асинхронное подключение к PostgreSQL и базовый класс ORM-моделей.
 """
 
+from collections.abc import AsyncIterator
 from enum import StrEnum
 
 from sqlalchemy import MetaData, text
@@ -86,6 +87,28 @@ async def check_database() -> bool:
         return False
 
     return True
+
+
+async def get_db_session() -> AsyncIterator[AsyncSession]:
+    """
+    Предоставляет асинхронную сессию SQLAlchemy как FastAPI-зависимость.
+
+    Yields:
+        AsyncSession: Сессия для запросов к PostgreSQL в рамках одного HTTP-запроса.
+
+    Notes:
+        При исключении сессия откатывается; коммит выполняет сервис или эндпоинт.
+
+    Examples:
+        >>> async for session in get_db_session():
+        ...     pass
+    """
+    async with async_session_factory() as session:
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
 
 
 async def dispose_engine() -> None:

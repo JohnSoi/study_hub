@@ -16,9 +16,11 @@ from .consts import (
 )
 from .database import (
     Base,
+    async_session_factory,
     build_enum_check,
     check_database,
     dispose_engine,
+    get_db_session,
 )
 from .exceptions import (
     AppError,
@@ -29,6 +31,7 @@ from .exceptions import (
     FieldEncryptionError,
     FileTooLargeError,
     ForbiddenError,
+    InvalidCredentialsError,
     InvalidFileError,
     InvalidIpAddressError,
     InvalidPasswordError,
@@ -37,6 +40,7 @@ from .exceptions import (
     InvalidTokenError,
     InvalidUrlError,
     NotFoundError,
+    RateLimitError,
     UnprocessableError,
     UnsupportedFileTypeError,
 )
@@ -48,7 +52,13 @@ from .files import (
     validate_file_upload,
 )
 from .mixins import TimestampMixin, UUIDPrimaryKeyMixin
-from .redis import check_redis, close_redis
+from .rate_limit import (
+    build_rate_limit_key,
+    enforce_rate_limit,
+    get_request_identifier,
+    hit_rate_limit,
+)
+from .redis import check_redis, close_redis, redis_client
 from .reserved import (
     get_filename_extension,
     slugify,
@@ -57,7 +67,7 @@ from .reserved import (
     validate_slug,
     validate_url,
 )
-from .schemas import ApiKeyMaterial, TokenPayload, ValidatedFile
+from .schemas import ApiKeyMaterial, RateLimitResult, TokenPayload, ValidatedFile
 from .security import (
     create_access_token,
     create_api_key_material,
@@ -80,8 +90,8 @@ from .security import (
     verify_password_sync,
 )
 from .storage import check_storage
-from .types import CreatedVia, LessonFormat, Locale, TokenType, UserRole
-from .utils import register_exception_handlers, resolve_http_error
+from .types import CreatedVia, LessonFormat, Locale, RateLimitScope, TokenType, UserRole
+from .utils import get_rate_limit_headers, register_exception_handlers, resolve_http_error
 
 __all__ = [
     "ALLOWED_UPLOAD_MIME_TYPES",
@@ -104,6 +114,7 @@ __all__ = [
     "FieldEncryptionError",
     "FileTooLargeError",
     "ForbiddenError",
+    "InvalidCredentialsError",
     "InvalidFileError",
     "InvalidIpAddressError",
     "InvalidPasswordError",
@@ -114,6 +125,9 @@ __all__ = [
     "LessonFormat",
     "Locale",
     "NotFoundError",
+    "RateLimitError",
+    "RateLimitResult",
+    "RateLimitScope",
     "TimestampMixin",
     "TokenPayload",
     "TokenType",
@@ -122,8 +136,10 @@ __all__ = [
     "UnsupportedFileTypeError",
     "UserRole",
     "ValidatedFile",
+    "async_session_factory",
     "build_enum_check",
     "build_file_response_headers",
+    "build_rate_limit_key",
     "build_storage_key",
     "check_database",
     "check_redis",
@@ -136,16 +152,22 @@ __all__ = [
     "decrypt_field",
     "dispose_engine",
     "encrypt_field",
+    "enforce_rate_limit",
     "extract_api_key_prefix",
     "generate_api_key",
     "generate_field_encryption_key",
+    "get_db_session",
     "get_filename_extension",
+    "get_rate_limit_headers",
+    "get_request_identifier",
     "hash_api_key",
     "hash_ip",
     "hash_password",
     "hash_password_sync",
     "hash_token",
+    "hit_rate_limit",
     "is_valid_api_key_format",
+    "redis_client",
     "register_exception_handlers",
     "resolve_http_error",
     "resolve_storage_path",
