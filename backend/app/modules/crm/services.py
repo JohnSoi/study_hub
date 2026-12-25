@@ -7,7 +7,10 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import CreatedVia, UnprocessableError, encrypt_field
+from app.modules.notifications import add_outbox_event
 
+from .consts import LEAD_CREATED_EVENT_TYPE
+from .lead_services import choose_round_robin_manager, emit_lead_assigned
 from .models import Lead
 from .types import LeadSource, LeadStatus
 
@@ -78,6 +81,24 @@ async def create_site_lead(
         created_via=CreatedVia.WEB.value,
     )
     session.add(lead)
+    await session.flush()
+
+    if branch_id is not None:
+        manager_id = await choose_round_robin_manager(session, branch_id)
+
+        if manager_id is not None:
+            lead.assigned_manager_id = manager_id
+            await emit_lead_assigned(session, lead)
+
+    await add_outbox_event(
+        session,
+        event_type=LEAD_CREATED_EVENT_TYPE,
+        payload={
+            "lead_id": str(lead.id),
+            "branch_id": str(branch_id) if branch_id is not None else None,
+            "source": lead.source,
+        },
+    )
     await session.commit()
     await session.refresh(lead)
 

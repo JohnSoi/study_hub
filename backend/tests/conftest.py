@@ -66,6 +66,24 @@ def _cleanup_test_data() -> None:
             )
             await connection.execute("DELETE FROM leads WHERE email LIKE $1", TEST_USER_EMAIL_PATTERN)
             await connection.execute(
+                "DELETE FROM payroll_accruals WHERE branch_id IN (SELECT id FROM branches WHERE name LIKE $1)",
+                TEST_BRANCH_NAME_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM payroll_periods WHERE branch_id IN (SELECT id FROM branches WHERE name LIKE $1)",
+                TEST_BRANCH_NAME_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM manager_rules WHERE branch_id IN (SELECT id FROM branches WHERE name LIKE $1)",
+                TEST_BRANCH_NAME_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM teacher_rates WHERE teacher_id IN (SELECT id FROM users WHERE email LIKE $1) "
+                "OR course_id IN (SELECT id FROM courses WHERE slug LIKE $2)",
+                TEST_USER_EMAIL_PATTERN,
+                TEST_COURSE_SLUG_PATTERN,
+            )
+            await connection.execute(
                 "DELETE FROM payments WHERE invoice_id IN "
                 "(SELECT id FROM invoices WHERE student_id IN (SELECT id FROM users WHERE email LIKE $1))",
                 TEST_USER_EMAIL_PATTERN,

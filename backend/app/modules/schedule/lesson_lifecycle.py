@@ -21,6 +21,7 @@ from app.modules.catalog import (
     CoursePlanItem,
     get_course_plan_items,
 )
+from app.modules.compensation import accrue_teacher_lesson
 from app.modules.groups import (
     Group,
     get_group_or_404,
@@ -390,6 +391,15 @@ async def mark_lesson_held(
         )
 
     lesson.status = LESSON_HELD_STATUS
+    await accrue_teacher_lesson(
+        session,
+        teacher_id=lesson.teacher_id,
+        lesson_id=lesson.id,
+        course_id=group.course_id,
+        branch_id=group.branch_id,
+        rate_coefficient=group.rate_coefficient,
+        lesson_starts_at=lesson.starts_at,
+    )
     await session.commit()
     await session.refresh(lesson)
 

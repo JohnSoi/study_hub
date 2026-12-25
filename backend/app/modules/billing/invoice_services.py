@@ -15,6 +15,7 @@ from app.core import (
     UserRole,
 )
 from app.modules.catalog import SubscriptionPlan, get_course_or_404
+from app.modules.compensation import accrue_manager_first_payment, reverse_first_payment_accruals
 from app.modules.crm import Lead
 from app.modules.groups import GuardianLink, GuardianLinkStatus
 from app.modules.identity import User
@@ -539,6 +540,26 @@ async def apply_positive_payment_effects(
             "currency": payment.currency,
         },
     )
+    positive_count_stmt: Any = (
+        select(func.count())
+        .select_from(Payment)
+        .where(
+            Payment.invoice_id == invoice.id,
+            Payment.amount_minor > 0,
+        )
+    )
+    positive_count_result: Any = await session.execute(positive_count_stmt)
+
+    if int(positive_count_result.scalar_one()) == 1:
+        await accrue_manager_first_payment(
+            session,
+            payment_id=payment.id,
+            student_id=invoice.student_id,
+            branch_id=invoice.branch_id,
+            amount_minor=payment.amount_minor,
+            currency=payment.currency,
+        )
+
     await session.flush()
 
 
@@ -592,6 +613,10 @@ async def apply_negative_payment_effects(
             "currency": payment.currency,
         },
     )
+    payment_ids_stmt: Any = select(Payment.id).where(Payment.invoice_id == invoice.id)
+    payment_ids_result: Any = await session.execute(payment_ids_stmt)
+    payment_ids: list[UUID] = list(payment_ids_result.scalars().all())
+    await reverse_first_payment_accruals(session, payment_ids, actor_id)
     await session.flush()
 
 

@@ -7,6 +7,8 @@ from fastapi import APIRouter
 from app.modules.attendance import attendance_router
 from app.modules.billing import billing_router
 from app.modules.catalog import catalog_router
+from app.modules.compensation import compensation_router
+from app.modules.crm import crm_router
 from app.modules.groups import groups_router
 from app.modules.identity import auth_router
 from app.modules.learning import learning_router
@@ -26,4 +28,6 @@ router.include_router(schedule_router)
 router.include_router(attendance_router)
 router.include_router(learning_router)
 router.include_router(billing_router)
+router.include_router(compensation_router)
+router.include_router(crm_router)
 router.include_router(public_router)
