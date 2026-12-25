@@ -14,6 +14,7 @@ from .consts import (
     ALLOWED_UPLOAD_MIME_TYPES,
     API_V1_PREFIX,
     APP_VERSION,
+    BYTES_IN_MEGABYTE,
     HEALTH_STATE_ERROR,
     HEALTH_STATE_OK,
     PASSWORD_MAX_LENGTH,
@@ -96,7 +97,7 @@ from .security import (
     verify_password_or_dummy,
     verify_password_sync,
 )
-from .storage import check_storage
+from .storage import check_storage, ensure_upload_dir
 from .types import CreatedVia, LessonFormat, Locale, RateLimitScope, TokenType, UserRole
 from .utils import get_rate_limit_headers, register_exception_handlers, resolve_http_error
 
@@ -104,6 +105,7 @@ __all__ = [
     "ALLOWED_UPLOAD_MIME_TYPES",
     "API_V1_PREFIX",
     "APP_VERSION",
+    "BYTES_IN_MEGABYTE",
     "HEALTH_STATE_ERROR",
     "HEALTH_STATE_OK",
     "PASSWORD_MAX_LENGTH",
@@ -161,6 +163,7 @@ __all__ = [
     "dispose_engine",
     "encrypt_field",
     "enforce_rate_limit",
+    "ensure_upload_dir",
     "extract_api_key_prefix",
     "generate_api_key",
     "generate_field_encryption_key",

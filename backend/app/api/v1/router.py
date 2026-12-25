@@ -8,6 +8,7 @@ from app.modules.attendance import attendance_router
 from app.modules.catalog import catalog_router
 from app.modules.groups import groups_router
 from app.modules.identity import auth_router
+from app.modules.learning import learning_router
 from app.modules.organization import organization_router
 from app.modules.public import public_router
 from app.modules.schedule import schedule_router
@@ -22,4 +23,5 @@ router.include_router(catalog_router)
 router.include_router(groups_router)
 router.include_router(schedule_router)
 router.include_router(attendance_router)
+router.include_router(learning_router)
 router.include_router(public_router)
