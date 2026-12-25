@@ -20,6 +20,7 @@ from app.core import (
     redis_client,
     settings,
 )
+from app.modules.billing import charge_attendance_if_possible, compensate_attendance_charge
 from app.modules.groups import (
     Group,
     GroupStudent,
@@ -41,6 +42,7 @@ from .consts import (
     ATTENDANCE_CORRECTED_EVENT_TYPE,
     ATTENDANCE_CORRECTION_ROLES,
     ATTENDANCE_MARKED_EVENT_TYPE,
+    CHARGED_ATTENDANCE_STATUSES,
     MAKEUP_ATTENDED_STATUS,
     MAKEUP_BOOKED_STATUS,
     MAKEUP_MISSED_STATUS,
@@ -410,6 +412,61 @@ async def sync_makeup_booking_on_attendance(
         booking.status = MAKEUP_MISSED_STATUS
 
 
+async def apply_attendance_charge_state(
+    session: AsyncSession,
+    actor: User,
+    lesson: Lesson,
+    group: Group,
+    record: Attendance,
+    new_status: AttendanceStatus,
+) -> bool:
+    """
+    Синхронизирует списание с абонемента с новым статусом отметки.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        actor: Пользователь, выполняющий отметку или исправление.
+        lesson: Занятие.
+        group: Группа занятия.
+        record: Отметка посещаемости (с актуальным `charged`).
+        new_status: Новый статус посещаемости.
+
+    Returns:
+        bool: Новое значение `record.charged`.
+
+    Notes:
+        Статусы `present`, `late`, `absent` списывают занятие при наличии
+        активного абонемента; `excused` и `makeup_attended` не списывают.
+        При смене списываемого статуса на несписываемый создаётся
+        компенсирующая запись в журнале. Выполняет `flush`, но не `commit`.
+
+    Examples:
+        >>> charged = await apply_attendance_charge_state(session, actor, lesson, group, record, new_status)
+    """
+    was_charged: bool = record.charged
+    should_charge: bool = new_status in CHARGED_ATTENDANCE_STATUSES
+
+    if should_charge and not was_charged:
+        charged_now: bool = await charge_attendance_if_possible(
+            session,
+            actor_id=actor.id,
+            student_id=record.student_id,
+            course_id=group.course_id,
+            group_id=group.id,
+            lesson_id=lesson.id,
+            attendance_id=record.id,
+        )
+
+        return charged_now
+
+    if not should_charge and was_charged:
+        await compensate_attendance_charge(session, actor_id=actor.id, attendance_id=record.id)
+
+        return False
+
+    return was_charged
+
+
 async def apply_attendance_upsert_item(
     session: AsyncSession,
     actor: User,
@@ -435,7 +492,7 @@ async def apply_attendance_upsert_item(
 
     Notes:
         Не выполняет коммит; пишет событие аудита в outbox той же транзакции.
-        Флаг `charged` остаётся `False`: интеграция с абонементами — этап 9.
+        Списание с абонемента и компенсация выполняются через модуль billing.
 
     Examples:
         >>> await apply_attendance_upsert_item(session, actor, lesson, group, None, item, None, now)
@@ -451,7 +508,7 @@ async def apply_attendance_upsert_item(
         existing.comment = item.comment
         existing.marked_by = actor.id
         existing.marked_at = now
-        existing.charged = False
+        existing.charged = await apply_attendance_charge_state(session, actor, lesson, group, existing, item.status)
         await sync_makeup_booking_on_attendance(session, lesson.id, item.student_id, item.status)
         await add_outbox_event(
             session,
@@ -479,6 +536,7 @@ async def apply_attendance_upsert_item(
     )
     session.add(record)
     await session.flush()
+    record.charged = await apply_attendance_charge_state(session, actor, lesson, group, record, item.status)
     await sync_makeup_booking_on_attendance(session, lesson.id, item.student_id, item.status)
     await add_outbox_event(
         session,
@@ -679,7 +737,7 @@ async def correct_attendance(
     record.comment = payload.comment
     record.marked_by = actor.id
     record.marked_at = now
-    record.charged = False
+    record.charged = await apply_attendance_charge_state(session, actor, lesson, group, record, payload.status)
     await sync_makeup_booking_on_attendance(session, lesson.id, record.student_id, payload.status)
     await add_outbox_event(
         session,
@@ -701,6 +759,7 @@ async def correct_attendance(
 
 
 __all__ = [
+    "apply_attendance_charge_state",
     "apply_attendance_upsert_item",
     "check_existing_attendance_edit_permission",
     "correct_attendance",
