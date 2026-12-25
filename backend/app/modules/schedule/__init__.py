@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING, Any
 from .models import Lesson, LessonChangeRequest, LessonReschedule
 from .services import (
     ensure_group_lessons_generated,
+    ensure_group_manage_access,
+    ensure_group_teaching_access,
+    get_lesson_or_404,
+    get_visible_lesson,
     group_has_held_lessons,
     process_missing_meeting_links,
 )
@@ -37,6 +41,10 @@ __all__ = [
     "LessonReschedule",
     "LessonStatus",
     "ensure_group_lessons_generated",
+    "ensure_group_manage_access",
+    "ensure_group_teaching_access",
+    "get_lesson_or_404",
+    "get_visible_lesson",
     "group_has_held_lessons",
     "process_missing_meeting_links",
     "run_meeting_link_worker",

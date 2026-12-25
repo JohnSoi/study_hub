@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     # Доменные правила
     teacher_rating_min_count: int = 5
     attendance_edit_window_hours: int = 72
+    attendance_idempotency_ttl_seconds: int = 86400
     makeup_cancel_hours: int = 2
     lead_retention_days: int = 365
     default_meeting_link_lead_minutes: int = 30

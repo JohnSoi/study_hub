@@ -35,7 +35,7 @@ def _clear_auth_redis(redis_conn: Redis) -> None:
     """Удаляет ключи refresh-сессий и rate limit из тестового Redis."""
     keys: list[str] = []
 
-    for pattern in ("refresh:*", "rl:*", "catalog:*"):
+    for pattern in ("refresh:*", "rl:*", "catalog:*", "idempotency:*"):
         keys.extend(str(key) for key in redis_conn.scan_iter(match=pattern))
 
     if keys:
