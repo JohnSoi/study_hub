@@ -6,6 +6,7 @@ from datetime import date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import ConflictError, NotFoundError, UnprocessableError
@@ -26,12 +27,19 @@ from app.modules.catalog import (
     list_public_teacher_profiles,
 )
 from app.modules.crm import Lead, LeadStatus, create_site_lead
+from app.modules.feedback import (
+    ReviewCreateRequest,
+    create_course_review,
+    list_approved_public_reviews,
+    public_review_author_name,
+)
 from app.modules.groups import (
     PublicRecruitingGroupRef,
     get_public_course_teacher_ids,
     list_public_group_teacher_refs,
     list_public_recruiting_groups,
 )
+from app.modules.identity import User
 from app.modules.organization import (
     Branch,
     get_branch_by_id,
@@ -47,6 +55,9 @@ from .schemas import (
     PublicLeadCreateRequest,
     PublicPlanItem,
     PublicPrice,
+    PublicReviewCreatedResponse,
+    PublicReviewCreateRequest,
+    PublicReviewResponse,
     PublicScheduleSlot,
     PublicTeacherResponse,
     PublicTeacherShort,
@@ -457,12 +468,101 @@ async def create_public_lead(
     return PublicLeadCreatedResponse(id=lead.id, status=LeadStatus(lead.status))
 
 
+async def get_public_reviews(
+    session: AsyncSession,
+    course_id: UUID | None = None,
+) -> list[PublicReviewResponse]:
+    """
+    Возвращает одобренные публичные отзывы о курсах.
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        course_id: Необязательный фильтр по курсу.
+
+    Returns:
+        list[PublicReviewResponse]: Публичные отзывы от новых к старым.
+
+    Notes:
+        В выдачу попадают только отзывы в статусе `approved` с `is_public`;
+        имена обезличенных авторов заменяются на «Студент».
+
+    Examples:
+        >>> reviews = await get_public_reviews(session)
+    """
+
+    reviews = await list_approved_public_reviews(session, course_id)
+    course_ids: set[UUID] = {review.course_id for review in reviews}
+    course_titles: dict[UUID, str] = {}
+
+    if course_ids:
+        result = await session.execute(select(Course.id, Course.title).where(Course.id.in_(course_ids)))
+        course_titles = {row[0]: row[1] for row in result.all()}
+
+    items: list[PublicReviewResponse] = []
+
+    for review in reviews:
+        items.append(
+            PublicReviewResponse(
+                id=review.id,
+                course_id=review.course_id,
+                course_title=course_titles.get(review.course_id, ""),
+                author_name=public_review_author_name(review),
+                rating=review.rating,
+                text=review.text,
+                created_at=review.created_at,
+            )
+        )
+
+    return items
+
+
+async def create_public_review(
+    session: AsyncSession,
+    actor: User,
+    payload: PublicReviewCreateRequest,
+) -> PublicReviewCreatedResponse:
+    """
+    Создаёт отзыв о курсе из публичного интерфейса (с модерацией).
+
+    Args:
+        session: Асинхронная сессия SQLAlchemy.
+        actor: Авторизованный студент.
+        payload: Курс, оценка и текст отзыва.
+
+    Returns:
+        PublicReviewCreatedResponse: UUID и статус `pending` созданного отзыва.
+
+    Raises:
+        ForbiddenError: Если пользователь не студент или не имеет записи на курс.
+        NotFoundError: Если курс не найден.
+        UnprocessableError: Если текст отзыва пуст.
+
+    Notes:
+        Делегирует создание отзыва модулю feedback; публикация только после
+        решения модератора.
+
+    Examples:
+        >>> created = await create_public_review(session, student, payload)
+    """
+
+    created = await create_course_review(
+        session,
+        actor,
+        payload.course_id,
+        ReviewCreateRequest(rating=payload.rating, text=payload.text),
+    )
+
+    return PublicReviewCreatedResponse(id=created.id, status=created.status)
+
+
 __all__ = [
     "create_public_lead",
+    "create_public_review",
     "get_public_activity_teacher_ids",
     "get_public_branches",
     "get_public_course_detail",
     "get_public_courses",
+    "get_public_reviews",
     "get_public_teacher",
     "get_public_teachers",
     "get_public_upcoming_groups",

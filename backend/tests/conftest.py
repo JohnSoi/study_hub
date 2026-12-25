@@ -102,6 +102,20 @@ def _cleanup_test_data() -> None:
                 TEST_USER_EMAIL_PATTERN,
             )
             await connection.execute(
+                "DELETE FROM outbox_events WHERE payload->>'course_id' IN "
+                "(SELECT id::text FROM courses WHERE slug LIKE $1)",
+                TEST_COURSE_SLUG_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM reviews WHERE course_id IN (SELECT id FROM courses WHERE slug LIKE $1)",
+                TEST_COURSE_SLUG_PATTERN,
+            )
+            await connection.execute(
+                "DELETE FROM teacher_ratings WHERE teacher_id IN (SELECT id FROM users WHERE email LIKE $1) "
+                "OR student_id IN (SELECT id FROM users WHERE email LIKE $1)",
+                TEST_USER_EMAIL_PATTERN,
+            )
+            await connection.execute(
                 "DELETE FROM courses WHERE slug LIKE $1",
                 TEST_COURSE_SLUG_PATTERN,
             )

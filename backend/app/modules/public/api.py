@@ -4,11 +4,12 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api import lead_rate_limit, public_rate_limit
-from app.core import get_db_session
+from app.api import lead_rate_limit, public_rate_limit, require_auth
+from app.core import UserRole, get_db_session
+from app.modules.identity import User
 
 from .schemas import (
     PublicBranchResponse,
@@ -16,14 +17,19 @@ from .schemas import (
     PublicCourseDetailResponse,
     PublicLeadCreatedResponse,
     PublicLeadCreateRequest,
+    PublicReviewCreatedResponse,
+    PublicReviewCreateRequest,
+    PublicReviewResponse,
     PublicTeacherResponse,
     PublicUpcomingGroupResponse,
 )
 from .services import (
     create_public_lead,
+    create_public_review,
     get_public_branches,
     get_public_course_detail,
     get_public_courses,
+    get_public_reviews,
     get_public_teacher,
     get_public_teachers,
     get_public_upcoming_groups,
@@ -211,6 +217,77 @@ async def get_public_teacher_item(
         >>> response = client.get(f"/api/v1/public/teachers/{teacher_id}")
     """
     return await get_public_teacher(session, teacher_id)
+
+
+@router.get(
+    "/reviews",
+    response_model=list[PublicReviewResponse],
+    dependencies=[Depends(public_rate_limit)],
+    summary="Публичные отзывы о курсах",
+)
+async def get_public_review_list(
+    course_id: UUID | None = Query(default=None),
+    session: AsyncSession = Depends(get_db_session),
+) -> list[PublicReviewResponse]:
+    """
+    Возвращает одобренные публичные отзывы о курсах.
+
+    Args:
+        course_id: Необязательный фильтр по курсу.
+        session: Асинхронная сессия SQLAlchemy.
+
+    Returns:
+        list[PublicReviewResponse]: Публичные отзывы от новых к старым.
+
+    Notes:
+        Неодобренные и скрытые отзывы не показываются; имена обезличенных
+        авторов заменяются на «Студент».
+
+    Examples:
+        >>> response = client.get("/api/v1/public/reviews")
+    """
+    return await get_public_reviews(session, course_id)
+
+
+@router.post(
+    "/reviews",
+    response_model=PublicReviewCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(public_rate_limit)],
+    summary="Отзыв о курсе (с модерацией)",
+)
+async def post_public_review(
+    payload: PublicReviewCreateRequest,
+    current_user: User = Depends(require_auth("feedback:write", roles=frozenset({UserRole.STUDENT}))),
+    session: AsyncSession = Depends(get_db_session),
+) -> PublicReviewCreatedResponse:
+    """
+    Создаёт отзыв о курсе из публичного интерфейса.
+
+    Args:
+        payload: Курс, оценка и текст отзыва.
+        current_user: Авторизованный студент с записью на курс.
+        session: Асинхронная сессия SQLAlchemy.
+
+    Returns:
+        PublicReviewCreatedResponse: UUID и статус `pending` созданного отзыва.
+
+    Raises:
+        NotFoundError: Если курс не найден.
+        ForbiddenError: Если нет записи на курс (`course_record_required`).
+        UnprocessableError: Если текст отзыва пуст.
+
+    Notes:
+        Отзыв публикуется только после одобрения модератором.
+
+    Examples:
+        >>> response = client.post(
+        ...     "/api/v1/public/reviews",
+        ...     json={"course_id": course_id, "rating": 5, "text": "Отличный курс"},
+        ...     headers=student_headers,
+        ... )
+    """
+    return await create_public_review(session, current_user, payload)
 
 
 @router.post(

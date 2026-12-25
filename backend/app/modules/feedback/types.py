@@ -20,3 +20,19 @@ class ModerationStatus(StrEnum):
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
+
+
+class ModerationDecision(StrEnum):
+    """
+    Решение модератора по отзыву или комментарию к оценке преподавателя.
+
+    Notes:
+        `approve` публикует текст, `reject` скрывает его с указанием причины.
+
+    Examples:
+        >>> ModerationDecision.APPROVE.value
+        'approve'
+    """
+
+    APPROVE = "approve"
+    REJECT = "reject"

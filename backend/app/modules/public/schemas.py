@@ -2,7 +2,7 @@
 Публичные whitelist-DTO модуля public (только безопасные поля).
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Self
 from uuid import UUID
 
@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.modules.catalog.types import CourseDelivery
 from app.modules.crm.types import LeadStatus
+from app.modules.feedback.types import ModerationStatus
 
 
 class PublicBranchResponse(BaseModel):
@@ -332,6 +333,78 @@ class PublicLeadCreatedResponse(BaseModel):
     status: LeadStatus
 
 
+class PublicReviewResponse(BaseModel):
+    """
+    Публичное представление одобренного отзыва о курсе.
+
+    Attributes:
+        id: UUID отзыва.
+        course_id: UUID курса.
+        course_title: Название курса.
+        author_name: Отображаемое имя автора (или «Студент»).
+        rating: Оценка курса 1–5.
+        text: Текст отзыва.
+        created_at: Время создания отзыва (UTC).
+
+    Notes:
+        В публичную выдачу попадают только отзывы `approved` с `is_public`.
+
+    Examples:
+        >>> PublicReviewResponse(...)
+    """
+
+    id: UUID
+    course_id: UUID
+    course_title: str
+    author_name: str
+    rating: int
+    text: str
+    created_at: datetime
+
+
+class PublicReviewCreateRequest(BaseModel):
+    """
+    Тело запроса отзыва о курсе из публичного интерфейса.
+
+    Attributes:
+        course_id: UUID курса.
+        rating: Оценка курса 1–5.
+        text: Текст отзыва.
+
+    Notes:
+        Доступно только авторизованному студенту с записью на курс; отзыв
+        проходит модерацию.
+
+    Examples:
+        >>> PublicReviewCreateRequest(course_id=course_id, rating=5, text="Отличный курс")
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    course_id: UUID
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class PublicReviewCreatedResponse(BaseModel):
+    """
+    Ответ на создание отзыва из публичного интерфейса.
+
+    Attributes:
+        id: UUID созданного отзыва.
+        status: Начальный статус модерации (`pending`).
+
+    Notes:
+        Публикация происходит только после одобрения модератором.
+
+    Examples:
+        >>> PublicReviewCreatedResponse(id=review_id, status=ModerationStatus.PENDING)
+    """
+
+    id: UUID
+    status: ModerationStatus
+
+
 __all__ = [
     "PublicBranchResponse",
     "PublicCourseCard",
@@ -340,6 +413,9 @@ __all__ = [
     "PublicLeadCreatedResponse",
     "PublicPlanItem",
     "PublicPrice",
+    "PublicReviewCreateRequest",
+    "PublicReviewCreatedResponse",
+    "PublicReviewResponse",
     "PublicScheduleSlot",
     "PublicTeacherResponse",
     "PublicTeacherShort",
