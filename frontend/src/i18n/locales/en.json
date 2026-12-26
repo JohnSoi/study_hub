@@ -44,7 +44,8 @@
     "account": "Account",
     "admin": "Administration",
     "logout": "Log out",
-    "mainNavigation": "Main navigation"
+    "mainNavigation": "Main navigation",
+    "menu": "Menu"
   },
   "footer": {
     "tagline": "StudyHub — courses, schedule, makeups, subscriptions and reports in one place.",
