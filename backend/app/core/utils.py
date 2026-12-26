@@ -10,8 +10,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .consts import DEFAULT_ERROR_CODE, DEFAULT_ERROR_MESSAGE, DEFAULT_HTTP_DETAILS, HTTP_ERROR_DEFAULTS
+from .consts import (
+    DEFAULT_ERROR_CODE,
+    DEFAULT_ERROR_MESSAGE,
+    DEFAULT_HTTP_DETAILS,
+    HTTP_ERROR_DEFAULTS,
+    REQUEST_ID_HEADER,
+)
 from .exceptions import AppError
+from .logging import get_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +156,11 @@ async def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResp
     logger.exception("studyhub.internal_error", exc_info=exc)
     content: dict[str, Any] = resolve_http_error(status.HTTP_500_INTERNAL_SERVER_ERROR)
     headers: dict[str, str] = get_rate_limit_headers(request)
+    stored_request_id: Any = getattr(request.state, "request_id", None)
+    request_id: str | None = stored_request_id if isinstance(stored_request_id, str) else get_request_id()
+
+    if request_id:
+        headers[REQUEST_ID_HEADER] = request_id
 
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

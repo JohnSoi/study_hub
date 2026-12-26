@@ -13,6 +13,7 @@ from app.core import (
     ConflictError,
     UnprocessableError,
     UserRole,
+    record_payment,
 )
 from app.modules.catalog import SubscriptionPlan, get_course_or_404
 from app.modules.compensation import accrue_manager_first_payment, reverse_first_payment_accruals
@@ -731,6 +732,7 @@ async def record_invoice_payment(
     await session.commit()
     await session.refresh(payment)
     await session.refresh(invoice)
+    record_payment(payload.method.value)
 
     return build_payment_response(payment, invoice.status)
 

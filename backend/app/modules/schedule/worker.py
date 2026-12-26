@@ -5,7 +5,7 @@
 import asyncio
 import logging
 
-from app.core import async_session_factory, settings
+from app.core import async_session_factory, record_background_error, settings
 
 from .services import process_missing_meeting_links
 
@@ -34,6 +34,7 @@ async def run_meeting_link_worker() -> None:
         except asyncio.CancelledError:
             raise
         except Exception:
+            record_background_error("meeting_link_worker")
             logger.exception("studyhub.meeting_link_worker_error")
 
         await asyncio.sleep(interval_seconds)

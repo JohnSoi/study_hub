@@ -172,6 +172,40 @@ RATE_LIMIT_KEY_PREFIXES: dict[RateLimitScope, str] = {
 }
 CATALOG_PUBLIC_VERSION_KEY: str = "catalog:public:version"
 CATALOG_PUBLIC_KEY_PREFIX: str = "catalog:public:"
+
+REQUEST_ID_HEADER: str = "X-Request-ID"
+REQUEST_ID_PATTERN: re.Pattern[str] = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+ACCESS_LOGGER_NAME: str = "studyhub.access"
+ACCESS_LOG_MESSAGE: str = "studyhub.access"
+AUDIT_LOGGER_NAME: str = "studyhub.audit"
+REDACTED_VALUE: str = "[REDACTED]"
+SENSITIVE_LOG_KEY_MARKERS: tuple[str, ...] = (
+    "password",
+    "token",
+    "authorization",
+    "cookie",
+    "secret",
+    "api_key",
+    "api-key",
+    "apikey",
+    "plain_key",
+    "credential",
+    "fcm_token",
+    "telegram",
+    "phone",
+    "email",
+)
+BEARER_TOKEN_PATTERN: re.Pattern[str] = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
+SECRET_ASSIGNMENT_PATTERN: re.Pattern[str] = re.compile(
+    r"(?i)\b(password|token|secret|api[_-]?key|plain_key|credential|authorization|cookie|fcm_token|telegram)"
+    r"\s*[=:]\s*[^\s,;]+"
+)
+API_KEY_VALUE_PATTERN: re.Pattern[str] = re.compile(r"\bshub_[A-Za-z0-9_-]{8,}\b")
+EMAIL_VALUE_PATTERN: re.Pattern[str] = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+PHONE_VALUE_PATTERN: re.Pattern[str] = re.compile(r"(?<!\d)(?:\+?\d[\s\-()]*){10,15}(?!\d)")
+TELEGRAM_TOKEN_PATTERN: re.Pattern[str] = re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")
+METRICS_PATH: str = "/metrics"
+METRICS_NAMESPACE: str = "studyhub"
 RATE_LIMIT_LUA_SCRIPT: str = """
 local now = redis.call('TIME')
 local now_seconds = tonumber(now[1])

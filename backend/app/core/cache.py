@@ -8,6 +8,7 @@ from typing import Any, cast
 
 from .config import settings
 from .consts import CATALOG_PUBLIC_KEY_PREFIX, CATALOG_PUBLIC_VERSION_KEY, UTF8_ENCODING
+from .metrics import record_cache_request
 from .redis import redis_client
 
 
@@ -82,12 +83,17 @@ async def get_public_cache_value(name: str) -> Any | None:
     raw: str | None = await cast(Awaitable[str | None], redis_client.get(key))
 
     if raw is None:
+        record_cache_request("catalog", "miss")
         return None
 
     try:
-        return json.loads(raw)
+        parsed: Any = json.loads(raw)
     except ValueError:
+        record_cache_request("catalog", "miss")
         return None
+
+    record_cache_request("catalog", "hit")
+    return parsed
 
 
 async def set_public_cache_value(name: str, value: Any) -> None:

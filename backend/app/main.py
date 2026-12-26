@@ -9,8 +9,18 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import api_v1_router, health_router
-from app.core import API_V1_PREFIX, APP_VERSION, close_redis, dispose_engine, register_exception_handlers, settings
+from app.api.v1 import api_v1_router, health_router, metrics_router
+from app.core import (
+    API_V1_PREFIX,
+    APP_VERSION,
+    REQUEST_ID_HEADER,
+    RequestContextMiddleware,
+    close_redis,
+    dispose_engine,
+    register_exception_handlers,
+    settings,
+    setup_logging,
+)
 from app.modules.notifications import run_notification_worker
 from app.modules.organization import run_branch_closure_worker
 from app.modules.schedule import run_meeting_link_worker
@@ -67,13 +77,16 @@ def create_app() -> FastAPI:
         FastAPI: Приложение с CORS, служебным health-маршрутом и API v1.
 
     Notes:
-        CORS разрешает credentialed-запросы только origins из `Settings`.
+        CORS разрешает credentialed-запросы только origins из `Settings` и
+        раскрывает заголовок `X-Request-ID`; логирование настроено через
+        `setup_logging`, а middleware назначает request id и пишет метрики.
 
     Examples:
         >>> application = create_app()
         >>> application.title
         'StudyHub'
     """
+    setup_logging()
     application: FastAPI = FastAPI(
         title=settings.app_name,
         version=APP_VERSION,
@@ -86,7 +99,10 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[REQUEST_ID_HEADER],
     )
+    application.add_middleware(RequestContextMiddleware)
+    application.include_router(metrics_router)
     application.include_router(health_router)
     application.include_router(api_v1_router, prefix=API_V1_PREFIX)
 

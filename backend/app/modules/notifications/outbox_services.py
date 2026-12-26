@@ -11,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import settings
+from app.core import record_notification_delivery, set_outbox_lag_seconds, settings
 from app.modules.identity import User, UserDevice, get_user_by_id
 
 from .channels import deliver_email, deliver_push, deliver_telegram
@@ -197,6 +197,7 @@ async def deliver_to_user(
 
         if not enabled:
             records.append({"user_id": str(user_id), "channel": channel.value, "result": DELIVERY_DISABLED})
+            record_notification_delivery(channel.value, DELIVERY_DISABLED)
             continue
 
         result: str = await deliver_channel(
@@ -209,6 +210,7 @@ async def deliver_to_user(
             push_data=push_data,
         )
         records.append({"user_id": str(user_id), "channel": channel.value, "result": result})
+        record_notification_delivery(channel.value, result)
 
         if result == DELIVERY_FAILED:
             failed = True
@@ -424,6 +426,11 @@ async def process_outbox_events(
     )
     result: Any = await session.execute(statement)
     events: list[OutboxEvent] = list(result.scalars().all())
+    oldest_created_at: datetime | None = min((event.created_at for event in events), default=None)
+    lag_seconds: float = (
+        max(0.0, (current_time - oldest_created_at).total_seconds()) if oldest_created_at is not None else 0.0
+    )
+    set_outbox_lag_seconds(lag_seconds)
 
     for event in events:
         await process_single_outbox_event(session, event, current_time)

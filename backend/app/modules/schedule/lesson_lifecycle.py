@@ -14,6 +14,7 @@ from app.core import (
     LessonFormat,
     NotFoundError,
     UnprocessableError,
+    record_lesson_rescheduled,
     validate_url,
 )
 from app.modules.catalog import (
@@ -172,6 +173,7 @@ async def apply_lesson_reschedule(
         },
     )
     await session.flush()
+    record_lesson_rescheduled(actor.role)
 
     return history
 

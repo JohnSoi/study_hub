@@ -14,6 +14,7 @@ from app.core import (
     ConflictError,
     ForbiddenError,
     UserRole,
+    record_makeup_result,
 )
 from app.modules.catalog import (
     CoursePlanItem,
@@ -238,6 +239,7 @@ async def create_makeup_booking(
         },
     )
     await session.commit()
+    record_makeup_result(MAKEUP_BOOKED_STATUS)
     await session.refresh(booking)
 
     return (await build_makeup_responses(session, [booking]))[0]
@@ -302,6 +304,7 @@ async def cancel_makeup_booking(
         },
     )
     await session.commit()
+    record_makeup_result(MAKEUP_CANCELLED_STATUS)
     await session.refresh(booking)
 
     return (await build_makeup_responses(session, [booking]))[0]

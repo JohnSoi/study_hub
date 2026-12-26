@@ -10,6 +10,7 @@ from fastapi import Request, Response
 from .config import settings
 from .consts import IP_HASH_SEPARATOR, RATE_LIMIT_KEY_PREFIXES, RATE_LIMIT_LUA_SCRIPT
 from .exceptions import ConfigurationError, InvalidIpAddressError, RateLimitError
+from .metrics import record_rate_limit_exceeded
 from .redis import redis_client
 from .schemas import RateLimitResult
 from .security import hash_ip, hash_token
@@ -170,6 +171,7 @@ async def enforce_rate_limit(
     request.state.rate_limit_headers = headers
 
     if not result.allowed:
+        record_rate_limit_exceeded(scope.value)
         raise RateLimitError(
             details={"retry_after": result.retry_after},
             headers=headers,

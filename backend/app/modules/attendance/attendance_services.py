@@ -17,6 +17,7 @@ from app.core import (
     UnprocessableError,
     UserRole,
     hash_token,
+    record_makeup_result,
     redis_client,
     settings,
 )
@@ -407,9 +408,11 @@ async def sync_makeup_booking_on_attendance(
 
     if status == AttendanceStatus.MAKEUP_ATTENDED:
         booking.status = MAKEUP_ATTENDED_STATUS
+        record_makeup_result(MAKEUP_ATTENDED_STATUS)
 
     if status == AttendanceStatus.ABSENT:
         booking.status = MAKEUP_MISSED_STATUS
+        record_makeup_result(MAKEUP_MISSED_STATUS)
 
 
 async def apply_attendance_charge_state(

@@ -5,7 +5,7 @@
 import asyncio
 import logging
 
-from app.core import async_session_factory, settings
+from app.core import async_session_factory, record_background_error, settings
 
 from .services import process_due_branch_closures
 
@@ -34,6 +34,7 @@ async def run_branch_closure_worker() -> None:
         except asyncio.CancelledError:
             raise
         except Exception:
+            record_background_error("branch_closure_worker")
             logger.exception("studyhub.branch_closure_worker_error")
 
         await asyncio.sleep(interval_seconds)

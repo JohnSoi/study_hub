@@ -1,8 +1,15 @@
 name: studyhub
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: postgres:16-alpine
+    logging: *default-logging
     environment:
       POSTGRES_DB: studyhub
       POSTGRES_USER: studyhub
@@ -19,6 +26,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    logging: *default-logging
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:16379:6379"
@@ -33,6 +41,7 @@ services:
   backend:
     build:
       context: ./backend
+    logging: *default-logging
     environment:
       APP_NAME: ${APP_NAME:-StudyHub}
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -68,6 +77,7 @@ services:
   frontend:
     build:
       context: ./frontend
+    logging: *default-logging
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/"]
       interval: 10s
@@ -77,6 +87,7 @@ services:
 
   nginx:
     image: nginxinc/nginx-unprivileged:1.27-alpine
+    logging: *default-logging
     ports:
       - "8080:8080"
     volumes:
