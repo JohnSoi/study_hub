@@ -4,6 +4,7 @@
 
 from fastapi import APIRouter
 
+from app.modules.analytics import analytics_router
 from app.modules.attendance import attendance_router
 from app.modules.billing import billing_router
 from app.modules.catalog import catalog_router
@@ -35,4 +36,5 @@ router.include_router(crm_router)
 router.include_router(feedback_router)
 router.include_router(notifications_router)
 router.include_router(devices_router)
+router.include_router(analytics_router)
 router.include_router(public_router)

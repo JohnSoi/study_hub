@@ -750,7 +750,7 @@ Retention аудита определяется retention Loki (по умолч�
 | Модерация | `GET /moderation/queue`, `POST /reviews/{id}/moderate`, `POST /teacher-ratings/{id}/moderate` |
 | Отзывы и оценки | `GET/POST /courses/{id}/reviews` (студент), `GET/PUT /teachers/{id}/rating` (студент: своя оценка; видимость по роли), `GET /teachers/{id}/rating-summary` |
 | Родители | `GET/POST /guardian-links`, `POST /guardian-links/{id}/confirm` (студент), `DELETE /guardian-links/{id}` |
-| Уведомления | `GET /notifications`, `PATCH /notifications/preferences`, `POST /telegram/link-code`, `DELETE /telegram/link` |
+| Уведомления | `GET /notifications`, `GET/PATCH /notifications/preferences`, `POST /telegram/link-code`, `DELETE /telegram/link` |
 | Аналитика | `GET /analytics/branches/{id}`, `GET /analytics/groups/{id}`, `GET /analytics/students/{id}`, `GET /analytics/teachers/{id}`, `GET /analytics/overview` |
 | Устройства | `POST /devices` (регистрация FCM-токена), `DELETE /devices/{id}` |
 | Служебные | `GET /meta`, `GET /health` |
