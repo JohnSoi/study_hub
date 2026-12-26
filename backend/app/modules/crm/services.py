@@ -6,13 +6,36 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import CreatedVia, UnprocessableError, encrypt_field
+from app.core import AuditActorType, AuditEvent, CreatedVia, UnprocessableError, encrypt_field, log_audit
 from app.modules.notifications import add_outbox_event
 
 from .consts import LEAD_CREATED_EVENT_TYPE
 from .lead_services import choose_round_robin_manager, emit_lead_assigned
 from .models import Lead
 from .types import LeadSource, LeadStatus
+
+
+def _audit_site_lead_creation(lead: Lead) -> None:
+    """Пишет безопасные события создания и назначения лида с сайта."""
+
+    log_audit(
+        AuditEvent.LEAD_CREATED,
+        actor_type=AuditActorType.SYSTEM,
+        branch_id=lead.branch_id,
+        entity_type="lead",
+        entity_id=lead.id,
+        details={"source": lead.source},
+    )
+
+    if lead.assigned_manager_id is not None:
+        log_audit(
+            AuditEvent.LEAD_ASSIGNED,
+            actor_type=AuditActorType.SYSTEM,
+            branch_id=lead.branch_id,
+            entity_type="lead",
+            entity_id=lead.id,
+            details={"manager_id": str(lead.assigned_manager_id)},
+        )
 
 
 async def create_site_lead(
@@ -101,6 +124,7 @@ async def create_site_lead(
     )
     await session.commit()
     await session.refresh(lead)
+    _audit_site_lead_creation(lead)
 
     return lead
 

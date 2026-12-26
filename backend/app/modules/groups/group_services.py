@@ -9,12 +9,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     ForbiddenError,
     NotFoundError,
     UnprocessableError,
     UserRole,
     invalidate_public_catalog_cache,
+    log_audit,
 )
 from app.modules.catalog import (
     CourseDelivery,
@@ -463,6 +465,14 @@ async def create_group(
     await session.commit()
     await session.refresh(group)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.GROUP_CREATED,
+        actor_id=actor.id,
+        branch_id=branch.id,
+        entity_type="group",
+        entity_id=group.id,
+        details={"status": group.status, "course_id": str(course.id)},
+    )
 
     return await build_group_response(session, group)
 
@@ -672,6 +682,14 @@ async def change_group_status(
     await session.commit()
     await session.refresh(group)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.GROUP_STATUS_CHANGED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="group",
+        entity_id=group.id,
+        details={"status_from": current.value, "status_to": target.value},
+    )
 
     return await build_group_response(session, group)
 

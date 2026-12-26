@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .consts import ACCESS_LOG_MESSAGE, ACCESS_LOGGER_NAME, REQUEST_ID_HEADER
 from .logging import reset_request_id, resolve_request_id, set_request_id
 from .metrics import observe_http_request
+from .sentry import set_sentry_request_id
 
 _access_logger = logging.getLogger(ACCESS_LOGGER_NAME)
 
@@ -73,6 +74,7 @@ class RequestContextMiddleware:
         state: dict[str, Any] = scope.setdefault("state", {})
         state["request_id"] = request_id
         token = set_request_id(request_id)
+        set_sentry_request_id(request_id)
         started_at: float = time.perf_counter()
         status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
 

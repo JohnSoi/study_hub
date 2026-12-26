@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ConflictError, ForbiddenError, NotFoundError, UnprocessableError, UserRole
+from app.core import AuditEvent, ConflictError, ForbiddenError, NotFoundError, UnprocessableError, UserRole, log_audit
 from app.modules.identity import (
     DeviceResponse,
     User,
@@ -348,6 +348,15 @@ async def create_admin_user(
             ),
         )
 
+    log_audit(
+        AuditEvent.ADMIN_USER_CREATED,
+        actor_id=actor.id,
+        branch_id=branch.id if branch is not None else None,
+        entity_type="user",
+        entity_id=user.id,
+        details={"role": user.role, "branch_assigned": branch is not None},
+    )
+
     return AdminUserResponse.model_validate(user)
 
 
@@ -472,6 +481,14 @@ async def update_admin_user(
     if payload.password is not None or payload.is_active is False:
         await revoke_all_user_sessions(updated.id)
 
+    log_audit(
+        AuditEvent.ADMIN_USER_UPDATED,
+        actor_id=actor.id,
+        entity_type="user",
+        entity_id=updated.id,
+        details={"changed_fields": sorted(payload.model_dump(exclude_unset=True).keys())},
+    )
+
     return AdminUserResponse.model_validate(updated)
 
 
@@ -520,11 +537,20 @@ async def export_admin_user_data(
     devices: list[UserDevice] = await list_user_devices(session, target.id)
     device_responses: list[DeviceResponse] = [DeviceResponse.model_validate(device) for device in devices]
 
-    return AdminUserExportResponse(
+    response: AdminUserExportResponse = AdminUserExportResponse(
         user=AdminUserResponse.model_validate(target),
         staff_access=staff_access,
         devices=device_responses,
     )
+    log_audit(
+        AuditEvent.ADMIN_DATA_EXPORTED,
+        actor_id=actor.id,
+        entity_type="user",
+        entity_id=target.id,
+        details={"staff_access_count": len(staff_access), "devices_count": len(device_responses)},
+    )
+
+    return response
 
 
 async def anonymize_admin_user(
@@ -574,6 +600,12 @@ async def anonymize_admin_user(
     anonymized: User = await anonymize_user_account(session, target)
     await anonymize_user_devices(session, anonymized.id)
     await revoke_all_user_sessions(anonymized.id)
+    log_audit(
+        AuditEvent.ADMIN_DATA_ANONYMIZED,
+        actor_id=actor.id,
+        entity_type="user",
+        entity_id=user_id,
+    )
 
 
 __all__ = [

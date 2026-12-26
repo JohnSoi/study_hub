@@ -846,6 +846,7 @@ JSON-логи в `stderr` (`JsonLogFormatter`): `timestamp`, `level`, `service`,
 | `studyhub_cache_requests_total` | `cache`, `result` | Кэш каталога |
 | `studyhub_mcp_tool_calls_total` | `tool`, `status` | MCP |
 | `studyhub_background_errors_total` | `task` | Фоновые задачи |
+| `studyhub_meeting_link_missing_total` | — | Занятия без онлайн-ссылки к дедлайну |
 
 Метки — только низкой кардинальности (шаблоны маршрутов, статусы, роли, каналы). Идентификаторы, телефоны, email и суммы в метки не выводятся.
 

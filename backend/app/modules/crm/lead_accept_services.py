@@ -1,5 +1,5 @@
 """
-??????? ???????? ????? ?????? crm: ???????, ?????????? ? ????.
+Сервисы принятия лида модуля crm: студент, зачисление и счёт.
 """
 
 import secrets
@@ -11,10 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     NotFoundError,
     UnprocessableError,
     UserRole,
+    log_audit,
 )
 from app.modules.catalog import SubscriptionPlan
 from app.modules.compensation import accrue_manager_accepted_lead
@@ -275,6 +277,20 @@ async def accept_lead(
     )
     await session.commit()
     await session.refresh(lead)
+    log_audit(
+        AuditEvent.LEAD_STATUS_CHANGED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="lead",
+        entity_id=lead.id,
+        details={
+            "status_from": old_status,
+            "status_to": LEAD_STATUS_ACCEPTED,
+            "student_id": str(student.id),
+            "group_id": str(group.id),
+            "invoice_id": str(invoice.id),
+        },
+    )
 
     return LeadAcceptResponse(
         lead=build_lead_response(lead),

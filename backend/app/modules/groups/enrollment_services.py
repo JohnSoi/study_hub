@@ -10,11 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     NotFoundError,
     UnprocessableError,
     UserRole,
     invalidate_public_catalog_cache,
+    log_audit,
 )
 from app.modules.identity import User, get_user_by_id
 from app.modules.organization import (
@@ -223,6 +225,14 @@ async def enroll_student_in_group(
     await session.commit()
     await session.refresh(enrollment)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.STUDENT_ENROLLED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="group_student",
+        entity_id=enrollment.id,
+        details={"group_id": str(group.id), "student_id": str(payload.student_id)},
+    )
 
     return GroupStudentResponse.model_validate(enrollment)
 
@@ -372,6 +382,18 @@ async def transfer_student_between_groups(
     await session.commit()
     await session.refresh(new_enrollment)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.STUDENT_TRANSFERRED,
+        actor_id=actor.id,
+        branch_id=target.branch_id,
+        entity_type="group_student",
+        entity_id=new_enrollment.id,
+        details={
+            "student_id": str(student_id),
+            "source_group_id": str(group.id),
+            "target_group_id": str(target.id),
+        },
+    )
 
     return GroupStudentResponse.model_validate(new_enrollment)
 
@@ -413,6 +435,14 @@ async def drop_student_from_group(
     await session.commit()
     await session.refresh(enrollment)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.STUDENT_DROPPED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="group_student",
+        entity_id=enrollment.id,
+        details={"group_id": str(group.id), "student_id": str(student_id)},
+    )
 
     return GroupStudentResponse.model_validate(enrollment)
 

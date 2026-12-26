@@ -7,6 +7,7 @@ import { createApp, watch, type App as VueApp } from "vue";
 import App from "./App.vue";
 import { setSessionExpiredHandler } from "./api/client";
 import { i18n } from "./i18n";
+import { initSentry } from "./observability/sentry";
 import { applyDocumentTitle, router } from "./router";
 import { useAuthStore } from "./stores/auth";
 import { useUiStore } from "./stores/ui";
@@ -54,6 +55,7 @@ setSessionExpiredHandler(() => {
  * await bootstrap();
  */
 async function bootstrap(): Promise<void> {
+  await initSentry(app, router);
   await router.isReady();
   app.mount("#app");
 }

@@ -20,6 +20,9 @@ from app.core import (
     register_exception_handlers,
     settings,
     setup_logging,
+    setup_sentry,
+    setup_tracing,
+    shutdown_tracing,
 )
 from app.modules.notifications import run_notification_worker
 from app.modules.organization import run_branch_closure_worker
@@ -65,6 +68,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         with suppress(asyncio.CancelledError):
             await notification_task
 
+        shutdown_tracing()
         await dispose_engine()
         await close_redis()
 
@@ -87,6 +91,7 @@ def create_app() -> FastAPI:
         'StudyHub'
     """
     setup_logging()
+    setup_sentry()
     application: FastAPI = FastAPI(
         title=settings.app_name,
         version=APP_VERSION,
@@ -105,6 +110,7 @@ def create_app() -> FastAPI:
     application.include_router(metrics_router)
     application.include_router(health_router)
     application.include_router(api_v1_router, prefix=API_V1_PREFIX)
+    setup_tracing(application)
 
     return application
 

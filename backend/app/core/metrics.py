@@ -71,6 +71,11 @@ _background_errors_total: Counter = Counter(
     ("task",),
     registry=_metrics_registry,
 )
+_meeting_link_missing_total: Counter = Counter(
+    "studyhub_meeting_link_missing_total",
+    "Количество занятий без опубликованной онлайн-ссылки к дедлайну.",
+    registry=_metrics_registry,
+)
 
 
 def observe_http_request(
@@ -263,6 +268,26 @@ def record_background_error(task: str) -> None:
     _background_errors_total.labels(task=task).inc()
 
 
+def record_meeting_link_missing(count: int = 1) -> None:
+    """
+    Увеличивает счётчик занятий без онлайн-ссылки к дедлайну.
+
+    Args:
+        count: Количество созданных событий `lesson.meeting_link_missing`
+            за проход воркера (неотрицательное число).
+
+    Notes:
+        Используется в алерте «отсутствие онлайн-ссылки за
+        `meeting_link_lead_minutes`»; отрицательные значения игнорируются.
+
+    Examples:
+        >>> record_meeting_link_missing(1)
+    """
+
+    if count > 0:
+        _meeting_link_missing_total.inc(count)
+
+
 def render_metrics() -> tuple[bytes, str]:
     """
     Сериализует метрики реестра StudyHub в формате Prometheus.
@@ -291,6 +316,7 @@ __all__ = [
     "record_lesson_rescheduled",
     "record_makeup_result",
     "record_mcp_tool_call",
+    "record_meeting_link_missing",
     "record_notification_delivery",
     "record_payment",
     "record_rate_limit_exceeded",

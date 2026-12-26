@@ -10,9 +10,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     UnprocessableError,
     UserRole,
+    log_audit,
     record_payment,
 )
 from app.modules.catalog import SubscriptionPlan, get_course_or_404
@@ -313,6 +315,19 @@ async def create_invoice(
     )
     await session.commit()
     await session.refresh(invoice)
+    log_audit(
+        AuditEvent.INVOICE_ISSUED,
+        actor_id=actor.id,
+        branch_id=invoice.branch_id,
+        entity_type="invoice",
+        entity_id=invoice.id,
+        details={
+            "student_id": str(student.id),
+            "subscription_plan_id": str(plan.id),
+            "amount_minor": invoice.amount_minor,
+            "currency": invoice.currency,
+        },
+    )
 
     return await build_invoice_response(session, invoice)
 
@@ -353,6 +368,13 @@ async def cancel_invoice(
     invoice.status = INVOICE_CANCELLED_STATUS
     await session.commit()
     await session.refresh(invoice)
+    log_audit(
+        AuditEvent.INVOICE_CANCELLED,
+        actor_id=actor.id,
+        branch_id=invoice.branch_id,
+        entity_type="invoice",
+        entity_id=invoice.id,
+    )
 
     return await build_invoice_response(session, invoice)
 
@@ -733,6 +755,19 @@ async def record_invoice_payment(
     await session.refresh(payment)
     await session.refresh(invoice)
     record_payment(payload.method.value)
+    log_audit(
+        AuditEvent.PAYMENT_RECORDED,
+        actor_id=actor.id,
+        branch_id=invoice.branch_id,
+        entity_type="payment",
+        entity_id=payment.id,
+        details={
+            "invoice_id": str(invoice.id),
+            "method": payment.method,
+            "amount_minor": payment.amount_minor,
+            "currency": payment.currency,
+        },
+    )
 
     return build_payment_response(payment, invoice.status)
 

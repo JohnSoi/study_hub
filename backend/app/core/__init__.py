@@ -2,6 +2,7 @@
 Публичный API ядра приложения.
 """
 
+from .audit import log_audit
 from .cache import (
     build_public_cache_key,
     get_public_cache_value,
@@ -78,6 +79,7 @@ from .metrics import (
     record_lesson_rescheduled,
     record_makeup_result,
     record_mcp_tool_call,
+    record_meeting_link_missing,
     record_notification_delivery,
     record_payment,
     record_rate_limit_exceeded,
@@ -123,8 +125,25 @@ from .security import (
     verify_password_or_dummy,
     verify_password_sync,
 )
+from .sentry import (
+    is_sentry_enabled,
+    sanitize_sentry_event,
+    set_sentry_request_id,
+    setup_sentry,
+)
 from .storage import check_storage, ensure_upload_dir
-from .types import CreatedVia, LessonFormat, Locale, RateLimitScope, TokenType, UserRole
+from .tracing import is_tracing_enabled, setup_tracing, shutdown_tracing
+from .types import (
+    AuditActorType,
+    AuditEvent,
+    AuditResult,
+    CreatedVia,
+    LessonFormat,
+    Locale,
+    RateLimitScope,
+    TokenType,
+    UserRole,
+)
 from .utils import get_rate_limit_headers, register_exception_handlers, resolve_http_error
 
 __all__ = [
@@ -142,6 +161,9 @@ __all__ = [
     "UTF8_ENCODING",
     "ApiKeyMaterial",
     "AppError",
+    "AuditActorType",
+    "AuditEvent",
+    "AuditResult",
     "AuthenticationError",
     "BadRequestError",
     "Base",
@@ -211,13 +233,17 @@ __all__ = [
     "hash_token",
     "hit_rate_limit",
     "invalidate_public_catalog_cache",
+    "is_sentry_enabled",
+    "is_tracing_enabled",
     "is_valid_api_key_format",
+    "log_audit",
     "observe_http_request",
     "record_background_error",
     "record_cache_request",
     "record_lesson_rescheduled",
     "record_makeup_result",
     "record_mcp_tool_call",
+    "record_meeting_link_missing",
     "record_notification_delivery",
     "record_payment",
     "record_rate_limit_exceeded",
@@ -231,11 +257,16 @@ __all__ = [
     "resolve_storage_path",
     "sanitize_filename",
     "sanitize_log_value",
+    "sanitize_sentry_event",
     "set_outbox_lag_seconds",
     "set_public_cache_value",
     "set_request_id",
+    "set_sentry_request_id",
     "settings",
     "setup_logging",
+    "setup_sentry",
+    "setup_tracing",
+    "shutdown_tracing",
     "slugify",
     "validate_file_upload",
     "validate_mime_type",

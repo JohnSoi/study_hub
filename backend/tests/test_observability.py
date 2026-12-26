@@ -16,11 +16,14 @@ from app.core import (
     JsonLogFormatter,
     RequestContextMiddleware,
     get_request_id,
+    is_sentry_enabled,
+    is_tracing_enabled,
     record_background_error,
     record_cache_request,
     record_lesson_rescheduled,
     record_makeup_result,
     record_mcp_tool_call,
+    record_meeting_link_missing,
     record_notification_delivery,
     record_payment,
     record_rate_limit_exceeded,
@@ -29,9 +32,15 @@ from app.core import (
     reset_request_id,
     resolve_request_id,
     sanitize_log_value,
+    sanitize_sentry_event,
     set_outbox_lag_seconds,
     set_request_id,
+    set_sentry_request_id,
+    settings,
     setup_logging,
+    setup_sentry,
+    setup_tracing,
+    shutdown_tracing,
 )
 
 
@@ -259,6 +268,7 @@ def test_metrics_endpoint_is_internal_and_exposes_metrics(client: TestClient) ->
     record_cache_request("catalog", "hit")
     record_mcp_tool_call("list_courses", "ok")
     record_background_error("notification_worker")
+    record_meeting_link_missing()
 
     response = client.get("/metrics")
     openapi_paths: dict[str, Any] = client.get("/openapi.json").json()["paths"]
@@ -281,6 +291,7 @@ def test_metrics_endpoint_is_internal_and_exposes_metrics(client: TestClient) ->
         "studyhub_cache_requests_total",
         "studyhub_mcp_tool_calls_total",
         "studyhub_background_errors_total",
+        "studyhub_meeting_link_missing_total",
     ):
         assert metric_name in metrics_text
 
@@ -294,6 +305,111 @@ def test_metrics_endpoint_is_internal_and_exposes_metrics(client: TestClient) ->
     assert 'tool="list_courses"' in metrics_text
     assert 'task="notification_worker"' in metrics_text
     assert "studyhub_outbox_lag_seconds 12.5" in metrics_text
+
+
+def test_sentry_sanitizer_removes_headers_bodies_and_queries() -> None:
+    """Проверяет очистку события Sentry от заголовков, тел, query и ПД."""
+    token = set_request_id("req-sentry")
+
+    try:
+        safe: dict[str, Any] = sanitize_sentry_event(
+            {
+                "request": {
+                    "url": "https://api.example.com/api/v1/courses?token=abc&email=user@example.com",
+                    "data": {"password": "topsecret"},
+                    "cookies": {"refresh": "cookie-value"},
+                    "query_string": "token=abc",
+                    "headers": {
+                        "Authorization": "Bearer topsecret",
+                        "Cookie": "refresh=cookie-value",
+                        "X-Api-Key": "secret-key",
+                        "X-Forwarded-For": "203.0.113.10",
+                        "User-Agent": "pytest-agent",
+                    },
+                },
+                "extra": {
+                    "user_email": "user@example.com",
+                    "password": "topsecret",
+                    "safe": "ok",
+                },
+                "breadcrumbs": {
+                    "values": [
+                        {
+                            "message": "GET /api?token=abc",
+                            "data": {"body": "topsecret"},
+                            "request": {
+                                "url": "https://api.example.com/other?b=1",
+                                "data": {"payload": "topsecret"},
+                                "headers": {"Authorization": "Bearer topsecret", "Accept": "application/json"},
+                            },
+                        }
+                    ]
+                },
+                "tags": {"environment": "test"},
+            }
+        )
+    finally:
+        reset_request_id(token)
+
+    request: dict[str, Any] = safe["request"]
+    assert request["url"] == "https://api.example.com/api/v1/courses"
+    assert "data" not in request
+    assert "cookies" not in request
+    assert "query_string" not in request
+    assert request["headers"] == {"User-Agent": "pytest-agent"}
+    assert safe["extra"]["user_email"] == "[REDACTED]"
+    assert safe["extra"]["password"] == "[REDACTED]"
+    assert safe["extra"]["safe"] == "ok"
+
+    breadcrumb: dict[str, Any] = safe["breadcrumbs"]["values"][0]
+    assert "data" not in breadcrumb
+    assert "abc" not in breadcrumb["message"]
+    assert breadcrumb["request"]["url"] == "https://api.example.com/other"
+    assert "data" not in breadcrumb["request"]
+    assert breadcrumb["request"]["headers"] == {"Accept": "application/json"}
+    assert safe["tags"] == {"environment": "test", "request_id": "req-sentry"}
+
+    serialized: str = json.dumps(safe)
+    for leaked in ("topsecret", "cookie-value", "secret-key", "203.0.113.10", "user@example.com", "token=abc"):
+        assert leaked not in serialized
+
+
+def test_sentry_initialization_only_with_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Проверяет отключение Sentry без DSN и параметры инициализации при непустом DSN."""
+    import sentry_sdk
+
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(settings, "sentry_dsn", "")
+    setup_sentry()
+    assert is_sentry_enabled() is False
+    set_sentry_request_id("req-disabled")
+    assert calls == []
+
+    monkeypatch.setattr(settings, "sentry_dsn", "https://public@example.invalid/1")
+    setup_sentry()
+
+    try:
+        assert is_sentry_enabled() is True
+        assert len(calls) == 1
+        assert calls[0]["dsn"] == "https://public@example.invalid/1"
+        assert calls[0]["send_default_pii"] is False
+        assert calls[0]["before_send"] is not None
+        assert calls[0]["before_send_transaction"] is not None
+    finally:
+        monkeypatch.setattr(settings, "sentry_dsn", "")
+        setup_sentry()
+
+    assert is_sentry_enabled() is False
+
+
+def test_tracing_disabled_is_noop() -> None:
+    """Проверяет, что при выключенном OTEL трейсинг не инициализируется."""
+    assert settings.otel_enabled is False
+    application: FastAPI = FastAPI()
+    setup_tracing(application)
+    shutdown_tracing()
+    assert is_tracing_enabled() is False
 
 
 def test_unhandled_error_returns_request_id_header() -> None:

@@ -11,9 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     ForbiddenError,
     UserRole,
+    log_audit,
     record_makeup_result,
 )
 from app.modules.catalog import (
@@ -240,6 +242,18 @@ async def create_makeup_booking(
     )
     await session.commit()
     record_makeup_result(MAKEUP_BOOKED_STATUS)
+    log_audit(
+        AuditEvent.MAKEUP_BOOKED,
+        actor_id=actor.id,
+        branch_id=missed_group.branch_id,
+        entity_type="makeup",
+        entity_id=booking.id,
+        details={
+            "student_id": str(attendance.student_id),
+            "missed_attendance_id": str(attendance.id),
+            "target_lesson_id": str(target_lesson.id),
+        },
+    )
     await session.refresh(booking)
 
     return (await build_makeup_responses(session, [booking]))[0]
@@ -305,6 +319,14 @@ async def cancel_makeup_booking(
     )
     await session.commit()
     record_makeup_result(MAKEUP_CANCELLED_STATUS)
+    log_audit(
+        AuditEvent.MAKEUP_CANCELLED,
+        actor_id=actor.id,
+        branch_id=missed_group.branch_id,
+        entity_type="makeup",
+        entity_id=booking.id,
+        details={"student_id": str(booking.student_id), "target_lesson_id": str(booking.target_lesson_id)},
+    )
     await session.refresh(booking)
 
     return (await build_makeup_responses(session, [booking]))[0]

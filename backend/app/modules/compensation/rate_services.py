@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import UnprocessableError
+from app.core import AuditEvent, UnprocessableError, log_audit
 from app.modules.catalog import get_course_or_404
 from app.modules.identity import User
 
@@ -162,6 +162,18 @@ async def create_teacher_rate(
     session.add(rate)
     await session.commit()
     await session.refresh(rate)
+    log_audit(
+        AuditEvent.TEACHER_RATE_CHANGED,
+        actor_id=actor.id,
+        entity_type="teacher_rate",
+        entity_id=rate.id,
+        details={
+            "teacher_id": str(rate.teacher_id),
+            "course_id": str(rate.course_id) if rate.course_id is not None else None,
+            "amount_minor": rate.amount_minor,
+            "currency": rate.currency,
+        },
+    )
 
     return TeacherRateResponse.model_validate(rate)
 

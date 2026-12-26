@@ -10,6 +10,7 @@ import axios, {
 } from "axios";
 
 import { getCurrentLocale } from "../i18n";
+import { setSentryRequestId } from "../observability/sentry";
 import type { TokenResponse } from "./types";
 
 const API_PREFIX = "/api/v1";
@@ -100,6 +101,18 @@ function isAuthExcludedPath(url: string | undefined): boolean {
   return AUTH_EXCLUDED_PATHS.some((path) => target.includes(path));
 }
 
+function captureRequestId(headers: unknown): void {
+  if (headers === null || typeof headers !== "object") {
+    return;
+  }
+
+  const value: unknown = (headers as Record<string, unknown>)["x-request-id"];
+
+  if (typeof value === "string" && value.length > 0) {
+    setSentryRequestId(value);
+  }
+}
+
 function notifySessionExpired(): void {
   if (sessionExpiredHandler !== null) {
     sessionExpiredHandler();
@@ -128,8 +141,12 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig): Interna
 });
 
 apiClient.interceptors.response.use(
-  (response: AxiosResponse): AxiosResponse => response,
+  (response: AxiosResponse): AxiosResponse => {
+    captureRequestId(response.headers);
+    return response;
+  },
   async (error: AxiosError): Promise<AxiosResponse> => {
+    captureRequestId(error.response?.headers);
     const config: RetryableRequestConfig | undefined = error.config as RetryableRequestConfig | undefined;
 
     if (error.response?.status !== 401 || config === undefined || isAuthExcludedPath(config.url)) {

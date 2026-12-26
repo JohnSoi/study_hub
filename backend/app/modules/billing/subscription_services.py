@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ConflictError, UnprocessableError
+from app.core import AuditEvent, ConflictError, UnprocessableError, log_audit
 from app.modules.identity import User
 from app.modules.notifications import add_outbox_event, has_outbox_event
 
@@ -203,6 +203,18 @@ async def adjust_subscription(
 
     await session.commit()
     await session.refresh(subscription)
+    log_audit(
+        AuditEvent.SUBSCRIPTION_ADJUSTED,
+        actor_id=actor.id,
+        entity_type="subscription",
+        entity_id=subscription.id,
+        details={
+            "student_id": str(subscription.student_id),
+            "lessons_delta": payload.lessons_delta,
+            "lessons_used": subscription.lessons_used,
+            "status": subscription.status,
+        },
+    )
 
     return build_subscription_response(subscription)
 

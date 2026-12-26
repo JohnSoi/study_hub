@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ForbiddenError, NotFoundError, UnprocessableError, UserRole
+from app.core import AuditEvent, ForbiddenError, NotFoundError, UnprocessableError, UserRole, log_audit
 from app.modules.identity import User
 from app.modules.notifications import add_outbox_event
 from app.modules.organization import resolve_visible_branches
@@ -31,7 +31,6 @@ from .schemas import ModerationDecisionRequest, ReviewCreateRequest, ReviewRespo
 from .types import ModerationStatus
 from .utils import (
     apply_review_moderation,
-    log_moderation_audit,
     validate_moderation_decision,
 )
 
@@ -100,6 +99,13 @@ async def create_course_review(
     session.add(review)
     await session.commit()
     await session.refresh(review)
+    log_audit(
+        AuditEvent.REVIEW_SUBMITTED,
+        actor_id=actor.id,
+        entity_type="review",
+        entity_id=review.id,
+        details={"course_id": str(review.course_id), "rating": review.rating},
+    )
 
     return ReviewResponse.model_validate(review)
 
@@ -197,7 +203,13 @@ async def moderate_review(
         event_type=REVIEW_MODERATED_EVENT_TYPE,
         payload=audit_payload,
     )
-    log_moderation_audit(REVIEW_MODERATED_EVENT_TYPE, audit_payload)
+    log_audit(
+        AuditEvent.REVIEW_MODERATED,
+        actor_id=actor.id,
+        entity_type="review",
+        entity_id=review.id,
+        details=audit_payload,
+    )
     await session.commit()
     await session.refresh(review)
 

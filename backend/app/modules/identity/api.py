@@ -9,11 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import auth_rate_limit, get_current_token, get_current_user
 from app.core import (
+    AuditEvent,
     InvalidTokenError,
     TokenPayload,
     TokenType,
     decode_token,
     get_db_session,
+    log_audit,
 )
 
 from .consts import REFRESH_COOKIE_NAME
@@ -81,6 +83,7 @@ async def register(
         password=payload.password,
         full_name=payload.full_name,
     )
+    log_audit(AuditEvent.AUTH_REGISTER, actor_id=user.id, entity_type="user", entity_id=user.id)
 
     return user
 
@@ -130,6 +133,7 @@ async def login(
         app_version=payload.app_version,
         fcm_token=payload.fcm_token,
     )
+    log_audit(AuditEvent.AUTH_LOGIN, actor_id=user.id, entity_type="user", entity_id=user.id)
     refresh_token: str | None = None
 
     if payload.device_id is None:
@@ -263,6 +267,7 @@ async def logout(
 
     if user_id is not None and family_id is not None:
         await revoke_family(user_id, family_id)
+        log_audit(AuditEvent.AUTH_LOGOUT, actor_id=user_id, entity_type="session", entity_id=family_id)
 
     clear_refresh_cookie(response)
 
@@ -413,6 +418,7 @@ async def delete_device(
         >>> response = client.delete("/api/v1/auth/devices/device-1", headers={"Authorization": f"Bearer {access}"})
     """
     await revoke_user_device(session, user, device_id)
+    log_audit(AuditEvent.AUTH_DEVICE_REVOKED, actor_id=user.id, entity_type="device", entity_id=device_id)
 
 
 devices_router: APIRouter = APIRouter(prefix="/devices", tags=["devices"])
@@ -494,3 +500,4 @@ async def delete_device_root(
         >>> response = client.delete("/api/v1/devices/device-1", headers=headers)
     """
     await revoke_user_device(session, user, device_id)
+    log_audit(AuditEvent.AUTH_DEVICE_REVOKED, actor_id=user.id, entity_type="device", entity_id=device_id)

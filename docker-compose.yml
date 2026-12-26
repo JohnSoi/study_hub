@@ -54,6 +54,13 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-super-secret-jwt-key-at-least-32-bytes}
       IP_HASH_SALT: ${IP_HASH_SALT:-change-me-random-salt-for-ip-hashing}
       FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:-XP8g1X-gU14GJjomA8KNpPD6c6pqfw8wyS_C56xi5nY=}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-studyhub-backend@0.1.0}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-studyhub-backend}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318/v1/traces}
+      OTEL_TRACES_SAMPLE_RATIO: ${OTEL_TRACES_SAMPLE_RATIO:-1.0}
     volumes:
       - ./backend:/app
       - ./data/uploads:/data/uploads
@@ -77,6 +84,10 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_SENTRY_ENVIRONMENT: ${VITE_SENTRY_ENVIRONMENT:-development}
+        VITE_SENTRY_TRACES_SAMPLE_RATE: ${VITE_SENTRY_TRACES_SAMPLE_RATE:-0}
     logging: *default-logging
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/"]

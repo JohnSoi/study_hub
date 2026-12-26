@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import ConflictError
+from app.core import AuditEvent, ConflictError, log_audit
 from app.modules.groups import GroupStudent, GroupStudentStatus
 from app.modules.identity import User
 from app.modules.organization import get_branch_by_id, resolve_visible_branches
@@ -752,6 +752,14 @@ async def close_payroll_period(
     )
     await session.commit()
     await session.refresh(period)
+    log_audit(
+        AuditEvent.PAYROLL_PERIOD_CLOSED,
+        actor_id=actor.id,
+        branch_id=period.branch_id,
+        entity_type="payroll_period",
+        entity_id=period.id,
+        details={"period": period.period},
+    )
 
     return PayrollPeriodResponse.model_validate(period)
 

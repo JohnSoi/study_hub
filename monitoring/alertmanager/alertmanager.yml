@@ -1,0 +1,23 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: webhook
+  group_by: ["alertname", "service"]
+  group_wait: 5s
+  group_interval: 1m
+  repeat_interval: 4h
+
+inhibit_rules:
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ["alertname", "service"]
+
+receivers:
+  - name: webhook
+    webhook_configs:
+      # Для локального smoke-теста доставки достаточно слушать :5001/alerts на хосте.
+      - url: "http://host.docker.internal:5001/alerts"
+        send_resolved: true

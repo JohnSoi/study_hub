@@ -1,0 +1,146 @@
+groups:
+  - name: studyhub-availability
+    rules:
+      - alert: StudyHubBackendDown
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: studyhub-backend
+        annotations:
+          summary: "Backend StudyHub недоступен"
+          description: "Prometheus не может опросить /metrics backend более 1 минуты."
+
+      - alert: StudyHubPostgresDown
+        expr: up{job="postgres-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: postgres
+        annotations:
+          summary: "PostgreSQL недоступен"
+          description: "Экспортер PostgreSQL или сама БД недоступны более 1 минуты."
+
+      - alert: StudyHubRedisDown
+        expr: up{job="redis-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: redis
+        annotations:
+          summary: "Redis недоступен"
+          description: "Экспортер Redis или сам Redis недоступны более 1 минуты."
+
+      - alert: StudyHubHigh5xxRate
+        expr: |
+          sum(rate(studyhub_http_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(studyhub_http_requests_total[5m])), 1e-9) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          service: studyhub-backend
+        annotations:
+          summary: "Доля 5xx выше 1%"
+          description: "За 5 минут доля ответов 5xx превышает 1%."
+
+      - alert: StudyHubHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(studyhub_http_request_duration_seconds_bucket[5m]))
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+          service: studyhub-backend
+        annotations:
+          summary: "p95 латентность выше 2 секунд"
+          description: "95-й процентиль длительности HTTP-запросов превышает 2 секунды."
+
+      - alert: StudyHubRateLimitSpike
+        expr: sum(rate(studyhub_rate_limit_exceeded_total[5m])) > 5
+        for: 2m
+        labels:
+          severity: warning
+          service: studyhub-backend
+        annotations:
+          summary: "Всплеск отказов 429"
+          description: "Интенсивность отказов rate limiting выше 5/с за последние 5 минут."
+
+      - alert: StudyHubOutboxLagHigh
+        expr: studyhub_outbox_lag_seconds > 300
+        for: 5m
+        labels:
+          severity: warning
+          service: studyhub-notifications
+        annotations:
+          summary: "Задержка обработки outbox выше 5 минут"
+          description: "Возраст старейшего доступного события outbox превышает 300 секунд."
+
+      - alert: StudyHubNotificationDeliveryErrors
+        expr: sum(rate(studyhub_notifications_total{result="failed"}[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: studyhub-notifications
+        annotations:
+          summary: "Ошибки доставки уведомлений"
+          description: "Интенсивность ошибок доставки уведомлений выше порога."
+
+      - alert: StudyHubMeetingLinkMissing
+        expr: increase(studyhub_meeting_link_missing_total[30m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: studyhub-backend
+        annotations:
+          summary: "Онлайн-занятие без опубликованной ссылки"
+          description: "За 30 минут зафиксированы занятия без ссылки к дедлайну."
+
+      - alert: StudyHubRedisEviction
+        expr: increase(redis_evicted_keys_total[10m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: redis
+        annotations:
+          summary: "Redis вытесняет ключи"
+          description: "Redis-evicted keys растут за последние 10 минут."
+
+      - alert: StudyHubTLSExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 1h
+        labels:
+          severity: warning
+          service: nginx
+        annotations:
+          summary: "Сертификат TLS истекает менее чем через 14 дней"
+          description: "Blackbox probe сообщает, что срок действия TLS-сертификата менее 14 дней."
+
+  - name: studyhub-infrastructure
+    rules:
+      - alert: StudyHubDiskUsageHigh
+        expr: |
+          (
+            node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}
+            /
+            node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}
+          ) < 0.15
+        for: 10m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: "Диск заполнен более чем на 85%"
+          description: "На корневом разделе осталось менее 15% свободного места."
+
+      - alert: StudyHubTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: monitoring
+        annotations:
+          summary: "Scrape-таргет недоступен"
+          description: "Prometheus не может опросить цель {{ $labels.instance }} (job {{ $labels.job }})."

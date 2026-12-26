@@ -11,7 +11,14 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import record_notification_delivery, set_outbox_lag_seconds, settings
+from app.core import (
+    AuditActorType,
+    AuditEvent,
+    log_audit,
+    record_notification_delivery,
+    set_outbox_lag_seconds,
+    settings,
+)
 from app.modules.identity import User, UserDevice, get_user_by_id
 
 from .channels import deliver_email, deliver_push, deliver_telegram
@@ -34,7 +41,6 @@ from .types import NotificationChannel, OutboxStatus
 from .utils import build_push_data
 
 logger = logging.getLogger(__name__)
-audit_logger = logging.getLogger("studyhub.audit")
 
 
 async def load_active_fcm_tokens(
@@ -320,15 +326,15 @@ def record_delivery_failure(event: OutboxEvent) -> None:
     Examples:
         >>> record_delivery_failure(event)
     """
-    audit_logger.info(
-        "notification.delivery_failed",
-        extra={
-            "event": "notification.delivery_failed",
-            "details": {
-                "event_type": event.event_type,
-                "event_id": str(event.id),
-                "attempts": event.attempts,
-            },
+    log_audit(
+        AuditEvent.NOTIFICATION_DELIVERY_FAILED,
+        actor_type=AuditActorType.SYSTEM,
+        entity_type="outbox_event",
+        entity_id=event.id,
+        details={
+            "event_type": event.event_type,
+            "event_id": str(event.id),
+            "attempts": event.attempts,
         },
     )
 

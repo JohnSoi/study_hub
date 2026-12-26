@@ -12,11 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ForbiddenError,
     NotFoundError,
     UnprocessableError,
     UserRole,
     hash_token,
+    log_audit,
     record_makeup_result,
     redis_client,
     settings,
@@ -686,6 +688,14 @@ async def upsert_lesson_attendance(
     await session.commit()
     records: list[Attendance] = await list_lesson_attendance_records(session, lesson.id)
     responses: list[AttendanceResponse] = [AttendanceResponse.model_validate(record) for record in records]
+    log_audit(
+        AuditEvent.ATTENDANCE_MARKED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="lesson",
+        entity_id=lesson.id,
+        details={"group_id": str(group.id), "marks_count": len(payload.items)},
+    )
 
     if normalized_key is not None:
         await store_attendance_idempotency_cached(actor.id, normalized_key, responses)
@@ -757,6 +767,18 @@ async def correct_attendance(
     )
     await session.commit()
     await session.refresh(record)
+    log_audit(
+        AuditEvent.ATTENDANCE_CORRECTED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="attendance",
+        entity_id=record.id,
+        details={
+            "lesson_id": str(lesson.id),
+            "status_from": old_status,
+            "status_to": record.status,
+        },
+    )
 
     return AttendanceResponse.model_validate(record)
 

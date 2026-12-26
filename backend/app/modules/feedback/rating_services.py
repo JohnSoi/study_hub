@@ -10,10 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ForbiddenError,
     NotFoundError,
     UnprocessableError,
     UserRole,
+    log_audit,
     settings,
 )
 from app.modules.identity import User
@@ -43,7 +45,6 @@ from .utils import (
     ensure_comment_pending_for_moderation,
     extract_approved_public_comment,
     is_public_average_available,
-    log_moderation_audit,
     validate_moderation_decision,
 )
 
@@ -245,6 +246,13 @@ async def upsert_teacher_rating(
         session.add(rating)
         await session.commit()
         await session.refresh(rating)
+        log_audit(
+            AuditEvent.TEACHER_RATING_SUBMITTED,
+            actor_id=actor.id,
+            entity_type="teacher_rating",
+            entity_id=rating.id,
+            details={"teacher_id": str(rating.teacher_id), "rating": rating.rating},
+        )
 
         return TeacherRatingResponse.model_validate(rating)
 
@@ -252,6 +260,13 @@ async def upsert_teacher_rating(
     apply_teacher_rating_comment_update(existing, cleaned_comment, comment_provided)
     await session.commit()
     await session.refresh(existing)
+    log_audit(
+        AuditEvent.TEACHER_RATING_SUBMITTED,
+        actor_id=actor.id,
+        entity_type="teacher_rating",
+        entity_id=existing.id,
+        details={"teacher_id": str(existing.teacher_id), "rating": existing.rating},
+    )
 
     return TeacherRatingResponse.model_validate(existing)
 
@@ -409,7 +424,13 @@ async def moderate_teacher_rating(
         event_type=TEACHER_RATING_MODERATED_EVENT_TYPE,
         payload=audit_payload,
     )
-    log_moderation_audit(TEACHER_RATING_MODERATED_EVENT_TYPE, audit_payload)
+    log_audit(
+        AuditEvent.TEACHER_RATING_MODERATED,
+        actor_id=actor.id,
+        entity_type="teacher_rating",
+        entity_id=rating.id,
+        details=audit_payload,
+    )
     await session.commit()
     await session.refresh(rating)
 

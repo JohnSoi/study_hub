@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     ForbiddenError,
     LessonFormat,
@@ -17,6 +18,7 @@ from app.core import (
     UnprocessableError,
     UserRole,
     invalidate_public_catalog_cache,
+    log_audit,
     validate_url,
 )
 from app.modules.catalog import (
@@ -206,6 +208,18 @@ async def assign_group_teacher(
     await session.commit()
     await session.refresh(assignment)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.GROUP_TEACHER_CHANGED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="group",
+        entity_id=group.id,
+        details={
+            "action": "assigned",
+            "teacher_id": str(teacher.id),
+            "is_primary": assignment.is_primary,
+        },
+    )
 
     return GroupTeacherResponse.model_validate(assignment)
 
@@ -248,6 +262,14 @@ async def unassign_group_teacher(
     assignment.unassigned_at = datetime.now(UTC)
     await session.commit()
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.GROUP_TEACHER_CHANGED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="group",
+        entity_id=group.id,
+        details={"action": "unassigned", "teacher_id": str(teacher_id)},
+    )
 
 
 async def set_group_academic_head(
@@ -296,10 +318,22 @@ async def set_group_academic_head(
                 code="invalid_academic_head",
             )
 
+    previous_head_id: UUID | None = group.academic_head_id
     group.academic_head_id = payload.academic_head_id
     await session.commit()
     await session.refresh(group)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.GROUP_ACADEMIC_HEAD_CHANGED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="group",
+        entity_id=group.id,
+        details={
+            "previous_academic_head_id": str(previous_head_id) if previous_head_id is not None else None,
+            "academic_head_id": str(group.academic_head_id) if group.academic_head_id is not None else None,
+        },
+    )
 
     return await build_group_response(session, group)
 
@@ -328,10 +362,22 @@ async def update_group_rate_coefficient(
     Examples:
         >>> response = await update_group_rate_coefficient(session, actor, group, payload)
     """
+    previous_coefficient: Any = group.rate_coefficient
     group.rate_coefficient = payload.rate_coefficient
     await session.commit()
     await session.refresh(group)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.GROUP_RATE_COEFFICIENT_CHANGED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="group",
+        entity_id=group.id,
+        details={
+            "previous_rate_coefficient": str(previous_coefficient),
+            "rate_coefficient": str(group.rate_coefficient),
+        },
+    )
 
     return await build_group_response(session, group)
 

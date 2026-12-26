@@ -10,11 +10,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     LessonFormat,
     NotFoundError,
     UnprocessableError,
+    log_audit,
     record_lesson_rescheduled,
+    record_meeting_link_missing,
     validate_url,
 )
 from app.modules.catalog import (
@@ -174,6 +177,17 @@ async def apply_lesson_reschedule(
     )
     await session.flush()
     record_lesson_rescheduled(actor.role)
+    log_audit(
+        AuditEvent.LESSON_RESCHEDULED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="lesson",
+        entity_id=lesson.id,
+        details={
+            "old_starts_at": old_starts_at.isoformat(),
+            "new_starts_at": starts_at.isoformat(),
+        },
+    )
 
     return history
 
@@ -313,6 +327,14 @@ async def cancel_lesson_by_school(
     )
     await session.commit()
     await session.refresh(lesson)
+    log_audit(
+        AuditEvent.LESSON_CANCELLED_BY_SCHOOL,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="lesson",
+        entity_id=lesson.id,
+        details={"group_id": str(group.id)},
+    )
 
     return await build_single_lesson_response(session, lesson)
 
@@ -404,6 +426,14 @@ async def mark_lesson_held(
     )
     await session.commit()
     await session.refresh(lesson)
+    log_audit(
+        AuditEvent.LESSON_HELD,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="lesson",
+        entity_id=lesson.id,
+        details={"group_id": str(group.id)},
+    )
 
     return await build_single_lesson_response(session, lesson)
 
@@ -458,6 +488,14 @@ async def publish_lesson_meeting_link(
     )
     await session.commit()
     await session.refresh(lesson)
+    log_audit(
+        AuditEvent.LESSON_MEETING_LINK_PUBLISHED,
+        actor_id=actor.id,
+        branch_id=group.branch_id,
+        entity_type="lesson",
+        entity_id=lesson.id,
+        details={"group_id": str(group.id)},
+    )
 
     return await build_single_lesson_response(session, lesson)
 
@@ -533,6 +571,7 @@ async def process_missing_meeting_links(session: AsyncSession) -> int:
 
     if created_count:
         await session.commit()
+        record_meeting_link_missing(created_count)
 
     return created_count
 

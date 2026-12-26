@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import require_auth
-from app.core import UserRole, get_db_session
+from app.core import AuditEvent, AuditResult, ConflictError, UserRole, get_db_session, log_audit
 from app.modules.identity import User
 
 from .admin_services import (
@@ -110,7 +110,16 @@ async def post_branch(
     Examples:
         >>> response = client.post("/api/v1/branches", json={...}, headers=headers)
     """
-    return await create_branch(session, payload)
+    branch: Branch = await create_branch(session, payload)
+    log_audit(
+        AuditEvent.BRANCH_CREATED,
+        actor_id=_current_user.id,
+        branch_id=branch.id,
+        entity_type="branch",
+        entity_id=branch.id,
+    )
+
+    return branch
 
 
 @branches_router.get("/{branch_id}", response_model=BranchResponse, summary="Получение филиала")
@@ -173,8 +182,17 @@ async def patch_branch(
         >>> response = client.patch(f"/api/v1/branches/{branch_id}", json={"is_public": True}, headers=headers)
     """
     branch: Branch = await get_manageable_branch(session, current_user, branch_id)
+    updated: Branch = await update_branch(session, branch, payload)
+    log_audit(
+        AuditEvent.BRANCH_UPDATED,
+        actor_id=current_user.id,
+        branch_id=updated.id,
+        entity_type="branch",
+        entity_id=updated.id,
+        details={"changed_fields": sorted(payload.model_dump(exclude_unset=True).keys())},
+    )
 
-    return await update_branch(session, branch, payload)
+    return updated
 
 
 @branches_router.post(
@@ -213,7 +231,32 @@ async def post_branch_close(
     """
     branch: Branch = await get_manageable_branch(session, current_user, branch_id)
 
-    return await close_branch(session, branch, payload)
+    try:
+        closed: Branch = await close_branch(session, branch, payload)
+    except ConflictError as error:
+        if error.code == "branch_has_active_resources":
+            log_audit(
+                AuditEvent.BRANCH_CLOSURE_BLOCKED,
+                actor_id=current_user.id,
+                branch_id=branch.id,
+                entity_type="branch",
+                entity_id=branch.id,
+                result=AuditResult.FAILURE,
+                details={"reason_code": error.code},
+            )
+
+        raise
+
+    log_audit(
+        AuditEvent.BRANCH_CLOSURE_SET,
+        actor_id=current_user.id,
+        branch_id=closed.id,
+        entity_type="branch",
+        entity_id=closed.id,
+        details={"closes_at": closed.closes_at.isoformat() if closed.closes_at is not None else None},
+    )
+
+    return closed
 
 
 @branches_router.post(
@@ -248,8 +291,16 @@ async def post_branch_reopen(
         >>> response = client.post(f"/api/v1/branches/{branch_id}/reopen", headers=headers)
     """
     branch: Branch = await get_manageable_branch(session, current_user, branch_id)
+    reopened: Branch = await reopen_branch(session, branch)
+    log_audit(
+        AuditEvent.BRANCH_REOPENED,
+        actor_id=current_user.id,
+        branch_id=reopened.id,
+        entity_type="branch",
+        entity_id=reopened.id,
+    )
 
-    return await reopen_branch(session, branch)
+    return reopened
 
 
 @branches_router.get(
@@ -441,8 +492,17 @@ async def put_branch_feature(
         ... )
     """
     branch: Branch = await get_manageable_branch(session, current_user, branch_id)
+    feature: BranchFeatureResponse = await set_branch_feature(session, branch, feature_key, payload.enabled)
+    log_audit(
+        AuditEvent.BRANCH_UPDATED,
+        actor_id=current_user.id,
+        branch_id=branch.id,
+        entity_type="branch",
+        entity_id=branch.id,
+        details={"changed_fields": ["features"], "feature_key": feature.feature_key, "enabled": feature.enabled},
+    )
 
-    return await set_branch_feature(session, branch, feature_key, payload.enabled)
+    return feature
 
 
 @admin_users_router.get("", response_model=AdminUserListResponse, summary="Список пользователей")

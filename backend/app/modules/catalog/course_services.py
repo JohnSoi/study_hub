@@ -9,12 +9,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     ForbiddenError,
     NotFoundError,
     UnprocessableError,
     UserRole,
     invalidate_public_catalog_cache,
+    log_audit,
 )
 from app.modules.identity import User, get_user_by_id
 from app.modules.organization import (
@@ -274,6 +276,13 @@ async def create_course(
     await session.commit()
     await session.refresh(course)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.COURSE_CREATED,
+        actor_id=actor.id,
+        entity_type="course",
+        entity_id=course.id,
+        details={"status": course.status, "is_public": course.is_public},
+    )
 
     return await build_course_detail(session, course)
 
@@ -333,6 +342,22 @@ async def update_course(
     await session.commit()
     await session.refresh(course)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.COURSE_UPDATED,
+        actor_id=actor.id,
+        entity_type="course",
+        entity_id=course.id,
+        details={"changed_fields": sorted(payload.model_dump(exclude_unset=True).keys())},
+    )
+
+    if "is_public" in payload.model_fields_set or "status" in payload.model_fields_set:
+        log_audit(
+            AuditEvent.COURSE_VISIBILITY_CHANGED,
+            actor_id=actor.id,
+            entity_type="course",
+            entity_id=course.id,
+            details={"is_public": course.is_public, "status": course.status},
+        )
 
     return await build_course_detail(session, course)
 
@@ -444,6 +469,13 @@ async def create_plan_item(
     await session.commit()
     await session.refresh(item)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.COURSE_PLAN_CHANGED,
+        actor_id=actor.id,
+        entity_type="course",
+        entity_id=course_id,
+        details={"action": "item_created", "plan_item_id": str(item.id), "position": item.position},
+    )
 
     return CoursePlanItemResponse.model_validate(item)
 
@@ -522,6 +554,13 @@ async def update_plan_item(
     await session.commit()
     await session.refresh(item)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.COURSE_PLAN_CHANGED,
+        actor_id=actor.id,
+        entity_type="course",
+        entity_id=item.course_id,
+        details={"action": "item_updated", "plan_item_id": str(item.id)},
+    )
 
     return CoursePlanItemResponse.model_validate(item)
 
@@ -553,6 +592,13 @@ async def delete_plan_item(session: AsyncSession, actor: User, item_id: UUID) ->
     await renumber_course_plan_items(session, course_id)
     await session.commit()
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.COURSE_PLAN_CHANGED,
+        actor_id=actor.id,
+        entity_type="course",
+        entity_id=course_id,
+        details={"action": "item_deleted", "plan_item_id": str(item_id)},
+    )
 
 
 async def create_plan_version(
@@ -609,6 +655,13 @@ async def create_plan_version(
     await session.commit()
     await session.refresh(version)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.COURSE_PLAN_CHANGED,
+        actor_id=actor.id,
+        entity_type="course",
+        entity_id=course_id,
+        details={"action": "version_published", "version_id": str(version.id), "version": version.version},
+    )
 
     return CoursePlanVersionResponse.model_validate(version)
 

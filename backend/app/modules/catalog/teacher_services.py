@@ -10,11 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ForbiddenError,
     NotFoundError,
     UnprocessableError,
     UserRole,
     invalidate_public_catalog_cache,
+    log_audit,
 )
 from app.modules.identity import User, get_user_by_id
 
@@ -207,6 +209,12 @@ async def set_teacher_profile_publication(
     await session.commit()
     await session.refresh(profile)
     await invalidate_public_catalog_cache()
+    log_audit(
+        AuditEvent.TEACHER_PROFILE_PUBLISHED if publish else AuditEvent.TEACHER_PROFILE_UNPUBLISHED,
+        actor_id=actor.id,
+        entity_type="teacher_profile",
+        entity_id=teacher_id,
+    )
 
     return TeacherProfileResponse.model_validate(profile)
 

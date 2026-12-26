@@ -10,12 +10,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditEvent,
     ConflictError,
     CreatedVia,
     ForbiddenError,
     NotFoundError,
     UnprocessableError,
     UserRole,
+    log_audit,
     settings,
 )
 from app.modules.catalog import get_course_or_404
@@ -566,6 +568,24 @@ async def create_staff_lead(
 
     await session.commit()
     await session.refresh(lead)
+    log_audit(
+        AuditEvent.LEAD_CREATED,
+        actor_id=actor.id,
+        branch_id=lead.branch_id,
+        entity_type="lead",
+        entity_id=lead.id,
+        details={"source": lead.source},
+    )
+
+    if lead.assigned_manager_id is not None:
+        log_audit(
+            AuditEvent.LEAD_ASSIGNED,
+            actor_id=actor.id,
+            branch_id=lead.branch_id,
+            entity_type="lead",
+            entity_id=lead.id,
+            details={"manager_id": str(lead.assigned_manager_id)},
+        )
 
     return build_lead_response(lead)
 
@@ -797,6 +817,7 @@ async def update_lead(
         >>> lead = await update_lead(session, actor, lead_id, payload)
     """
     lead: Lead = await get_visible_lead(session, actor, lead_id)
+    old_status: str = lead.status
     updates: dict[str, Any] = payload.model_dump(exclude_unset=True)
     ensure_manager_update_allowed(actor, updates)
     new_status: str | None = resolve_update_lead_status(updates)
@@ -809,6 +830,16 @@ async def update_lead(
 
     await session.commit()
     await session.refresh(lead)
+
+    if lead.status != old_status:
+        log_audit(
+            AuditEvent.LEAD_STATUS_CHANGED,
+            actor_id=actor.id,
+            branch_id=lead.branch_id,
+            entity_type="lead",
+            entity_id=lead.id,
+            details={"status_from": old_status, "status_to": lead.status},
+        )
 
     return build_lead_response(lead)
 
@@ -860,6 +891,14 @@ async def assign_lead(
     await emit_lead_assigned(session, lead)
     await session.commit()
     await session.refresh(lead)
+    log_audit(
+        AuditEvent.LEAD_ASSIGNED,
+        actor_id=actor.id,
+        branch_id=lead.branch_id,
+        entity_type="lead",
+        entity_id=lead.id,
+        details={"manager_id": str(manager.id)},
+    )
 
     return build_lead_response(lead)
 
@@ -919,6 +958,14 @@ async def reject_lead(
     )
     await session.commit()
     await session.refresh(lead)
+    log_audit(
+        AuditEvent.LEAD_STATUS_CHANGED,
+        actor_id=actor.id,
+        branch_id=lead.branch_id,
+        entity_type="lead",
+        entity_id=lead.id,
+        details={"status_from": old_status, "status_to": LEAD_STATUS_REJECTED},
+    )
 
     return build_lead_response(lead)
 

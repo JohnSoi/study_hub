@@ -10,12 +10,15 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import (
+    AuditActorType,
+    AuditEvent,
     ConflictError,
     ForbiddenError,
     NotFoundError,
     UnprocessableError,
     UserRole,
     invalidate_public_catalog_cache,
+    log_audit,
 )
 from app.modules.identity import User, get_user_by_id, list_users
 from app.modules.notifications import add_outbox_event
@@ -675,6 +678,14 @@ async def assign_staff_access(
     session.add(access)
     await session.commit()
     await session.refresh(access)
+    log_audit(
+        AuditEvent.STAFF_CREATED,
+        actor_id=actor.id,
+        branch_id=branch.id,
+        entity_type="staff_access",
+        entity_id=access.id,
+        details={"user_id": str(target_user.id), "role": target_user.role, "access_level": access.access_level},
+    )
 
     return build_staff_access_response(access, target_user)
 
@@ -732,6 +743,19 @@ async def update_staff_access(
 
     await session.commit()
     await session.refresh(access)
+    log_audit(
+        AuditEvent.STAFF_ACCESS_CHANGED,
+        actor_id=actor.id,
+        branch_id=access.branch_id,
+        entity_type="staff_access",
+        entity_id=access.id,
+        details={
+            "user_id": str(access.user_id),
+            "access_level": access.access_level,
+            "is_remote": access.is_remote,
+            "changed_fields": sorted(payload.model_dump(exclude_unset=True).keys()),
+        },
+    )
 
     return build_staff_access_response(access, target_user)
 
@@ -771,6 +795,17 @@ async def process_due_branch_closures(session: AsyncSession) -> int:
                 event_type=BRANCH_CLOSING_BLOCKED_EVENT_TYPE,
                 payload={
                     "branch_id": str(branch.id),
+                    "groups_count": len(resources.groups),
+                    "teachers_count": len(resources.teachers),
+                },
+            )
+            log_audit(
+                AuditEvent.BRANCH_CLOSURE_BLOCKED,
+                actor_type=AuditActorType.SYSTEM,
+                branch_id=branch.id,
+                entity_type="branch",
+                entity_id=branch.id,
+                details={
                     "groups_count": len(resources.groups),
                     "teachers_count": len(resources.teachers),
                 },
