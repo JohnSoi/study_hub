@@ -3,6 +3,19 @@ library;
 
 import 'package:dio/dio.dart';
 
+/// Выполняет вызов API, преобразуя [DioException] в безопасную [ApiException].
+Future<T> runApiCall<T>(Future<T> Function() action) async {
+  try {
+    return await action();
+  } on DioException catch (error) {
+    throw ApiException.fromDio(error);
+  } on ApiException {
+    rethrow;
+  } catch (_) {
+    throw const ApiException(code: 'unknown_error');
+  }
+}
+
 /// Доменная ошибка API с безопасным кодом и HTTP-статусом.
 class ApiException implements Exception {
   /// Создаёт ошибку API.

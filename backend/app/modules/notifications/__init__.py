@@ -17,6 +17,7 @@ from .services import add_outbox_event, has_outbox_event
 from .telegram_services import confirm_telegram_link, issue_telegram_link_code, unlink_telegram_account
 from .templates import render_notification
 from .types import NotificationChannel, OutboxStatus
+from .utils import build_push_data
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
@@ -65,6 +66,7 @@ __all__ = [
     "TelegramLink",
     "TelegramLinkCodeResponse",
     "add_outbox_event",
+    "build_push_data",
     "confirm_telegram_link",
     "has_outbox_event",
     "issue_telegram_link_code",

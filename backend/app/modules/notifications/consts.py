@@ -89,3 +89,33 @@ DELIVERY_SKIPPED: str = "skipped"
 DELIVERY_RESULTS_KEY: str = "deliveries"
 DEFAULT_NOTIFICATION_TITLE: str = "Уведомление StudyHub"
 DEFAULT_NOTIFICATION_BODY: str = "Произошло событие {event_type}."
+PUSH_DATA_TYPE_KEY: str = "type"
+PUSH_DATA_ENTITY_ID_KEY: str = "entity_id"
+PUSH_ENTITY_KEYS_BY_EVENT_TYPE: dict[str, tuple[str, ...]] = {
+    "lesson.rescheduled": ("lesson_id",),
+    "lesson.cancelled": ("lesson_id",),
+    "lesson.meeting_link_published": ("lesson_id",),
+    "lesson.meeting_link_missing": ("lesson_id",),
+    "lesson.reminder": ("lesson_id",),
+    "makeup.booked": ("makeup_id", "missed_attendance_id"),
+    "makeup.cancelled": ("makeup_id",),
+    "attendance.marked": ("lesson_id", "attendance_id"),
+    "attendance.corrected": ("lesson_id", "attendance_id"),
+    "invoice.issued": ("invoice_id",),
+    "invoice.due_soon": ("invoice_id",),
+    "invoice.overdue": ("invoice_id",),
+    "payment.received": ("invoice_id", "payment_id"),
+    "subscription.low": ("subscription_id", "student_id"),
+    "subscription.exhausted": ("subscription_id", "student_id"),
+    "review.moderated": ("review_id",),
+    "teacher_rating.moderated": ("rating_id",),
+    "assignment.graded": ("assignment_id",),
+    "quiz.published": ("quiz_id",),
+    "group.started": ("group_id",),
+    "group.transfer": ("group_id",),
+    "branch.closing_blocked": ("branch_id",),
+    "guardian.request": ("link_id", "guardian_link_id", "student_id"),
+    "guardian.confirmed": ("link_id", "guardian_link_id", "student_id"),
+    "lead.assigned": ("lead_id",),
+    "lead.created": ("lead_id",),
+}

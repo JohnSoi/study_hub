@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -39,10 +40,12 @@ class AuthSession extends ChangeNotifier {
     required ApiClient apiClient,
     required KeyValueStorage storage,
     required PushTokenProvider pushTokenProvider,
+    Future<void> Function()? onLocalDataCleanup,
   })  : _repository = repository,
         _apiClient = apiClient,
         _storage = storage,
-        _pushTokenProvider = pushTokenProvider {
+        _pushTokenProvider = pushTokenProvider,
+        _onLocalDataCleanup = onLocalDataCleanup {
     _apiClient.onRefreshRequested = _refreshAccessToken;
     _apiClient.onSessionExpired = handleSessionExpired;
   }
@@ -51,6 +54,7 @@ class AuthSession extends ChangeNotifier {
   final ApiClient _apiClient;
   final KeyValueStorage _storage;
   final PushTokenProvider _pushTokenProvider;
+  final Future<void> Function()? _onLocalDataCleanup;
 
   AuthStatus _status = AuthStatus.initializing;
   AppUser? _user;
@@ -128,9 +132,10 @@ class AuthSession extends ChangeNotifier {
       final AppUser user = await _repository.fetchCurrentUser();
       _user = user;
       _sessionExpired = false;
+      await _saveUserProfile(user);
       _setStatus(AuthStatus.authenticated);
     } catch (_) {
-      await _clearTokens();
+      await _clearLocalData(clearCache: false);
       _apiClient.setAccessToken(null);
       rethrow;
     }
@@ -164,7 +169,7 @@ class AuthSession extends ChangeNotifier {
       // Локальный выход выполняется даже при сетевой ошибке.
     }
 
-    await _clearTokens();
+    await _clearLocalData();
     _apiClient.setAccessToken(null);
     _user = null;
     _sessionExpired = false;
@@ -181,7 +186,7 @@ class AuthSession extends ChangeNotifier {
     _user = null;
     _refreshToken = null;
     _sessionExpired = true;
-    unawaited(_clearTokens());
+    unawaited(_clearLocalData());
     _setStatus(AuthStatus.unauthenticated);
   }
 
@@ -260,6 +265,7 @@ class AuthSession extends ChangeNotifier {
       final AppUser user = await _repository.fetchCurrentUser();
       _user = user;
       _sessionExpired = false;
+      await _saveUserProfile(user);
       _setStatus(AuthStatus.authenticated);
       await _registerDeviceBestEffort();
     } on ApiException catch (error) {
@@ -267,8 +273,16 @@ class AuthSession extends ChangeNotifier {
 
       if (error.isTransportError) {
         _refreshToken = null;
+        final AppUser? cachedUser = await _readCachedUserProfile();
+
+        if (cachedUser != null) {
+          _user = cachedUser;
+          _sessionExpired = false;
+          _setStatus(AuthStatus.authenticated);
+          return;
+        }
       } else {
-        await _clearTokens();
+        await _clearLocalData();
         _refreshToken = null;
         _sessionExpired = true;
       }
@@ -303,14 +317,51 @@ class AuthSession extends ChangeNotifier {
     await _storage.write(refreshTokenStorageKey, pair.refreshToken);
   }
 
-  Future<void> _clearTokens() async {
+  Future<void> _clearLocalData({bool clearCache = true}) async {
     _refreshToken = null;
 
     try {
       await _storage.delete(refreshTokenStorageKey);
+      await _storage.delete(userProfileStorageKey);
     } catch (_) {
       // Очистка локального хранилища не должна прерывать выход.
     }
+
+    if (clearCache) {
+      try {
+        await _onLocalDataCleanup?.call();
+      } catch (_) {
+        // Ошибка очистки кэша не должна прерывать выход.
+      }
+    }
+  }
+
+  Future<void> _saveUserProfile(AppUser user) async {
+    try {
+      await _storage.write(userProfileStorageKey, jsonEncode(user.toJson()));
+    } catch (_) {
+      // Профиль для офлайн-восстановления не критичен для входа.
+    }
+  }
+
+  Future<AppUser?> _readCachedUserProfile() async {
+    try {
+      final String? raw = await _storage.read(userProfileStorageKey);
+
+      if (raw == null || raw.isEmpty) {
+        return null;
+      }
+
+      final dynamic decoded = jsonDecode(raw);
+
+      if (decoded is Map<String, dynamic>) {
+        return AppUser.fromJson(decoded);
+      }
+    } catch (_) {
+      // Повреждённый кэш профиля игнорируется.
+    }
+
+    return null;
   }
 
   Future<void> _registerDeviceBestEffort() async {

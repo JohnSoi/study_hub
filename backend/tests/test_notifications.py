@@ -15,7 +15,7 @@ from redis import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from app.core import API_V1_PREFIX, hash_password_sync, settings
-from app.modules.notifications import outbox_services, render_notification
+from app.modules.notifications import NotificationChannel, build_push_data, outbox_services, render_notification
 from app.modules.notifications.outbox_services import (
     process_outbox_events,
     schedule_lesson_reminders,
@@ -652,3 +652,53 @@ def test_lesson_reminder_scheduler(auth_client: TestClient) -> None:
     assert lessons[1]["id"] not in reminder_lesson_ids
     repeat: int = _run_session(lambda session: schedule_lesson_reminders(session, now=now))
     assert repeat == 0
+
+
+def test_build_push_data_extracts_safe_transition_fields() -> None:
+    assert build_push_data("lesson.reminder", {"lesson_id": "lesson-1", "group_id": "group-1"}) == {
+        "type": "lesson.reminder",
+        "entity_id": "lesson-1",
+    }
+    assert build_push_data("assignment.graded", {"assignment_id": "assignment-1", "student_id": "student-1"}) == {
+        "type": "assignment.graded",
+        "entity_id": "assignment-1",
+    }
+    assert build_push_data("subscription.exhausted", {"subscription_id": None, "student_id": "student-1"}) == {
+        "type": "subscription.exhausted",
+        "entity_id": "student-1",
+    }
+    assert build_push_data("unknown.event", {"lesson_id": "lesson-1"}) == {"type": "unknown.event"}
+
+
+def test_deliver_channel_passes_push_data(monkeypatch: Any) -> None:
+    captured: dict[str, Any] = {}
+
+    async def fake_deliver_push(
+        tokens: list[str],
+        title: str,
+        body: str,
+        data: dict[str, str] | None = None,
+    ) -> bool:
+        captured["tokens"] = tokens
+        captured["title"] = title
+        captured["body"] = body
+        captured["data"] = data
+        return True
+
+    monkeypatch.setattr(outbox_services, "deliver_push", fake_deliver_push)
+    push_data: dict[str, str] = {"type": "lesson.reminder", "entity_id": "lesson-1"}
+    result: str = asyncio.run(
+        outbox_services.deliver_channel(
+            NotificationChannel.PUSH,
+            cast(Any, None),
+            "Тема",
+            "Текст",
+            ["fcm-token"],
+            None,
+            push_data,
+        )
+    )
+
+    assert result == "sent"
+    assert captured["tokens"] == ["fcm-token"]
+    assert captured["data"] == push_data

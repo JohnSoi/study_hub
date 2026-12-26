@@ -31,6 +31,7 @@ from .services import add_outbox_event, has_outbox_event
 from .telegram_services import load_active_telegram_chats
 from .templates import render_notification
 from .types import NotificationChannel, OutboxStatus
+from .utils import build_push_data
 
 logger = logging.getLogger(__name__)
 audit_logger = logging.getLogger("studyhub.audit")
@@ -107,6 +108,7 @@ async def deliver_channel(
     body: str,
     fcm_tokens: list[str],
     telegram_chat: str | None,
+    push_data: dict[str, str] | None = None,
 ) -> str:
     """
     Доставляет уведомление пользователю по одному каналу.
@@ -118,6 +120,7 @@ async def deliver_channel(
         body: Текст уведомления.
         fcm_tokens: Список активных FCM-токенов устройства пользователя.
         telegram_chat: Идентификатор привязанного Telegram-чата или `None`.
+        push_data: Безопасные data-поля FCM-перехода (`type`, `entity_id`).
 
     Returns:
         str: Результат доставки (`sent`, `failed` или `skipped`).
@@ -134,7 +137,7 @@ async def deliver_channel(
         if not fcm_tokens:
             return DELIVERY_SKIPPED
 
-        return await run_channel_transport(lambda: deliver_push(fcm_tokens, title, body))
+        return await run_channel_transport(lambda: deliver_push(fcm_tokens, title, body, data=push_data))
 
     if channel == NotificationChannel.EMAIL:
         if not user.email:
@@ -158,6 +161,7 @@ async def deliver_to_user(
     preferences: dict[tuple[UUID, str, str], bool],
     fcm_tokens: list[str],
     telegram_chat: str | None,
+    push_data: dict[str, str] | None = None,
 ) -> tuple[list[dict[str, str]], bool]:
     """
     Доставляет уведомление одному пользователю на все разрешённые каналы.
@@ -170,6 +174,7 @@ async def deliver_to_user(
         preferences: Карта предпочтений получателей.
         fcm_tokens: Активные FCM-токены устройств пользователя.
         telegram_chat: Активный чат Telegram или `None`.
+        push_data: Безопасные data-поля FCM-перехода.
 
     Returns:
         tuple[list[dict[str, str]], bool]: Записи о доставках и признак наличия
@@ -194,7 +199,15 @@ async def deliver_to_user(
             records.append({"user_id": str(user_id), "channel": channel.value, "result": DELIVERY_DISABLED})
             continue
 
-        result: str = await deliver_channel(channel, user, title, body, fcm_tokens, telegram_chat)
+        result: str = await deliver_channel(
+            channel,
+            user,
+            title,
+            body,
+            fcm_tokens,
+            telegram_chat,
+            push_data=push_data,
+        )
         records.append({"user_id": str(user_id), "channel": channel.value, "result": result})
 
         if result == DELIVERY_FAILED:
@@ -225,6 +238,7 @@ async def deliver_event_to_recipients(
         >>> deliveries, failed = await deliver_event_to_recipients(session, event)
     """
     payload: dict[str, Any] = dict(event.payload or {})
+    push_data: dict[str, str] = build_push_data(event.event_type, payload)
     recipient_ids: set[UUID] = await resolve_event_recipient_ids(session, event.event_type, payload)
     active_ids: set[UUID] = set()
     users: dict[UUID, User] = {}
@@ -257,6 +271,7 @@ async def deliver_event_to_recipients(
             preferences,
             fcm_tokens.get(user_id, []),
             telegram_chats.get(user_id),
+            push_data=push_data,
         )
         deliveries.extend(records)
 

@@ -124,7 +124,7 @@ async def deliver_telegram(chat_id: str, text: str) -> bool:
     return True
 
 
-def _send_fcm_sync(tokens: list[str], title: str, body: str) -> bool:
+def _send_fcm_sync(tokens: list[str], title: str, body: str, data: dict[str, str] | None = None) -> bool:
     """Отправляет push-уведомления через Firebase Admin SDK синхронно."""
     try:
         import firebase_admin
@@ -138,6 +138,7 @@ def _send_fcm_sync(tokens: list[str], title: str, body: str) -> bool:
 
     message = messaging.MulticastMessage(
         notification=messaging.Notification(title=title, body=body),
+        data=dict(data or {}),
         tokens=tokens,
     )
     response = messaging.send_each_for_multicast(message)
@@ -148,7 +149,12 @@ def _send_fcm_sync(tokens: list[str], title: str, body: str) -> bool:
     return True
 
 
-async def deliver_push(tokens: list[str], title: str, body: str) -> bool:
+async def deliver_push(
+    tokens: list[str],
+    title: str,
+    body: str,
+    data: dict[str, str] | None = None,
+) -> bool:
     """
     Отправляет push-уведомление на FCM-токены устройств пользователя.
 
@@ -156,6 +162,7 @@ async def deliver_push(tokens: list[str], title: str, body: str) -> bool:
         tokens: Список активных FCM-токенов.
         title: Заголовок уведомления.
         body: Текст уведомления.
+        data: Безопасные data-поля перехода (`type` и `entity_id`) или `None`.
 
     Returns:
         bool: `True`, если хотя бы одно сообщение принято FCM (или провайдер
@@ -182,7 +189,7 @@ async def deliver_push(tokens: list[str], title: str, body: str) -> bool:
     if not tokens:
         return True
 
-    await asyncio.to_thread(_send_fcm_sync, tokens, title, body)
+    await asyncio.to_thread(_send_fcm_sync, tokens, title, body, data)
 
     return True
 

@@ -41,6 +41,42 @@ String localizeApiError(AppLocalizations l10n, Object error) {
       return l10n.errorInternal;
     case 'service_unavailable':
       return l10n.errorServiceUnavailable;
+    case 'deadline_passed':
+      return l10n.errorDeadlinePassed;
+    case 'already_graded':
+      return l10n.errorAlreadyGraded;
+    case 'quiz_not_available':
+      return l10n.errorQuizNotAvailable;
+    case 'attempt_limit_reached':
+      return l10n.errorAttemptLimitReached;
+    case 'attempt_expired':
+      return l10n.errorAttemptExpired;
+    case 'attempt_already_completed':
+      return l10n.errorAttemptAlreadyCompleted;
+    case 'makeup_already_exists':
+      return l10n.errorMakeupAlreadyBooked;
+    case 'makeup_slot_full':
+      return l10n.errorMakeupSlotFull;
+    case 'makeup_time_conflict':
+      return l10n.errorMakeupTimeConflict;
+    case 'makeup_topic_mismatch':
+      return l10n.errorMakeupTopicMismatch;
+    case 'makeup_cancel_too_late':
+      return l10n.errorMakeupCancelTooLate;
+    case 'course_record_required':
+      return l10n.errorCourseRecordRequired;
+    case 'rating_not_allowed':
+      return l10n.errorRatingNotAllowed;
+    case 'self_rating_forbidden':
+      return l10n.errorSelfRatingForbidden;
+    case 'branch_closed':
+      return l10n.errorBranchClosed;
+    case 'plan_order_violation':
+      return l10n.errorPlanOrderViolation;
+    case 'mandatory_notification':
+      return l10n.notificationsMandatory;
+    case 'invalid_response':
+      return l10n.errorUnknown;
   }
 
   switch (error.statusCode) {

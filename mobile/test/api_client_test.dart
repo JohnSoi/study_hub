@@ -69,6 +69,30 @@ class _FakeHttpClientAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _QueryCapturingAdapter implements HttpClientAdapter {
+  Map<String, dynamic>? lastQuery;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    lastQuery = Map<String, dynamic>.of(options.queryParameters);
+
+    return ResponseBody.fromString(
+      '{}',
+      200,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   group('localizeApiError', () {
     late AppLocalizations en;
@@ -181,6 +205,26 @@ void main() {
       expect(adapter.protectedCalls, 2);
       expect(refreshCalls, 1);
       expect(expiredCalls, 2);
+    });
+
+    test(
+        'удаляет пустые необязательные query-параметры сгенерированного клиента',
+        () async {
+      final ApiClient client = ApiClient(baseUrl: 'http://test.local');
+      final _QueryCapturingAdapter adapter = _QueryCapturingAdapter();
+      client.dio.httpClientAdapter = adapter;
+
+      await client.dio.get<dynamic>(
+        '/api/v1/test',
+        queryParameters: <String, dynamic>{
+          'student_id': 'student-1',
+          'branch_id': '',
+          'status': '',
+          'missing': null,
+        },
+      );
+
+      expect(adapter.lastQuery, <String, dynamic>{'student_id': 'student-1'});
     });
 
     test('не перехватывает 401 на эндпоинтах входа и регистрации', () async {

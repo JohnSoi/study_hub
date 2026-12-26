@@ -12,6 +12,17 @@ class AppUser {
     required this.locale,
   });
 
+  /// Восстанавливает профиль из JSON-словаря кэша.
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    return AppUser(
+      id: json['id'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      role: json['role'] as String? ?? '',
+      fullName: json['full_name'] as String? ?? '',
+      locale: json['locale'] as String? ?? 'ru',
+    );
+  }
+
   /// UUID пользователя.
   final String id;
 
@@ -26,6 +37,17 @@ class AppUser {
 
   /// Локаль пользователя (`ru` или `en`).
   final String locale;
+
+  /// Преобразует профиль в JSON-словарь для локального кэша.
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'email': email,
+      'role': role,
+      'full_name': fullName,
+      'locale': locale,
+    };
+  }
 }
 
 /// Пара токенов аутентификации.
@@ -43,10 +65,11 @@ class TokenPair {
 /// Метаданные API и минимальные поддерживаемые версии приложения.
 class MetaInfo {
   /// Создаёт метаданные API.
-  const MetaInfo(
-      {required this.apiVersion,
-      required this.minAndroidVersion,
-      required this.minIosVersion});
+  const MetaInfo({
+    required this.apiVersion,
+    required this.minAndroidVersion,
+    required this.minIosVersion,
+  });
 
   /// Версия API.
   final String apiVersion;
@@ -56,4 +79,16 @@ class MetaInfo {
 
   /// Минимальная версия приложения для iOS.
   final String minIosVersion;
+}
+
+/// Результат загрузки данных с признаком использования офлайн-кэша.
+class CachedResult<T> {
+  /// Создаёт результат загрузки.
+  const CachedResult({required this.data, this.fromCache = false});
+
+  /// Данные ответа или кэша.
+  final T data;
+
+  /// `true`, если данные взяты из локального офлайн-кэша.
+  final bool fromCache;
 }

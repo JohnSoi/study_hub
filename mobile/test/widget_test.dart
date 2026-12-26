@@ -7,6 +7,7 @@ import 'package:studyhub_mobile/app/app.dart';
 import 'package:studyhub_mobile/core/api/api_client.dart';
 import 'package:studyhub_mobile/core/api/api_error.dart';
 import 'package:studyhub_mobile/core/api/app_models.dart';
+import 'package:studyhub_mobile/core/api/app_services.dart';
 import 'package:studyhub_mobile/core/config/app_config.dart';
 import 'package:studyhub_mobile/core/consts.dart';
 import 'package:studyhub_mobile/core/session/auth_session.dart';
@@ -46,6 +47,8 @@ Future<_WidgetHarness> _pumpApp(
   final FakeAuthRepository repository = FakeAuthRepository();
   configure?.call(repository);
   final ApiClient apiClient = ApiClient(baseUrl: 'http://test.local');
+  final AppServices services =
+      AppServices.create(apiClient: apiClient, storage: storage);
   final FakePushTokenProvider push = FakePushTokenProvider(token: fcmToken);
   final AppSettings settings = AppSettings(storage: storage);
   await settings.load();
@@ -54,6 +57,7 @@ Future<_WidgetHarness> _pumpApp(
     apiClient: apiClient,
     storage: storage,
     pushTokenProvider: push,
+    onLocalDataCleanup: services.cache.clearAll,
   );
   apiClient.acceptLanguageProvider = () => settings.localeCode;
 
@@ -65,6 +69,7 @@ Future<_WidgetHarness> _pumpApp(
     StudyHubApp(
       session: session,
       settings: settings,
+      services: services,
     ),
   );
 

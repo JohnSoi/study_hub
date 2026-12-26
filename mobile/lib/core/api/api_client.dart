@@ -64,6 +64,7 @@ class ApiClient {
             options.headers['Accept-Language'] = language;
           }
 
+          _removeEmptyQueryParameters(options);
           handler.next(options);
         },
         onError: (DioException error, ErrorInterceptorHandler handler) async {
@@ -104,6 +105,20 @@ class ApiClient {
         },
       ),
     );
+  }
+
+  void _removeEmptyQueryParameters(RequestOptions options) {
+    if (options.queryParameters.isEmpty) {
+      return;
+    }
+
+    options.queryParameters = <String, dynamic>{
+      for (final MapEntry<String, dynamic> entry
+          in options.queryParameters.entries)
+        if (entry.value != null &&
+            (entry.value is! String || entry.value.isNotEmpty))
+          entry.key: entry.value,
+    };
   }
 
   bool _isRefreshExcluded(String path) {

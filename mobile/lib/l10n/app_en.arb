@@ -87,5 +87,538 @@
   "errorForbidden": "You do not have enough permissions for this action.",
   "errorBadRequest": "The request is invalid.",
   "errorNotFound": "The requested data was not found.",
-  "errorConflict": "The action conflicts with the current state of the data."
+  "errorConflict": "The action conflicts with the current state of the data.",
+  "offlineCacheNotice": "Showing saved data — no connection to the server.",
+  "commonRefresh": "Refresh",
+  "commonSave": "Save",
+  "commonOpen": "Open",
+  "commonDownload": "Download",
+  "commonDownloaded": "File saved: {path}",
+  "commonApply": "Apply",
+  "commonFrom": "From",
+  "commonTo": "To",
+  "commonPeriod": "Period",
+  "commonNoData": "No data yet.",
+  "homeSectionSchedule": "Schedule",
+  "homeSectionLearning": "Learning",
+  "homeSectionAttendance": "Attendance & makeups",
+  "homeSectionFinance": "Finance",
+  "homeSectionReviews": "Reviews & ratings",
+  "homeSectionNotifications": "Notifications",
+  "homeSectionWards": "Wards",
+  "homeSectionFamily": "Family links",
+  "homeSectionTeacherLessons": "Lessons & attendance",
+  "homeSectionTeacherAssignments": "Assignment grading",
+  "homeSectionTeacherAnalytics": "Analytics",
+  "scheduleTitle": "Schedule",
+  "scheduleEmpty": "No lessons in the selected period.",
+  "scheduleTopic": "Topic",
+  "formatOffline": "Offline",
+  "formatOnline": "Online",
+  "scheduleLocation": "Location",
+  "scheduleOpenMeeting": "Join online lesson",
+  "scheduleStatusPlanned": "Planned",
+  "scheduleStatusHeld": "Held",
+  "scheduleStatusCancelledBySchool": "Cancelled by school",
+  "scheduleStatusCancelledByTeacher": "Cancelled by teacher",
+  "scheduleCancelledReason": "Cancellation reason: {reason}",
+  "scheduleRescheduled": "Rescheduled",
+  "scheduleLessonDetails": "Lesson",
+  "scheduleAttendance": "Attendance",
+  "scheduleAttendanceEmpty": "No attendance marks yet.",
+  "scheduleLinkOpenError": "Could not open the link.",
+  "learningTitle": "Learning",
+  "learningGroup": "Group",
+  "learningNoGroups": "You are not enrolled in active groups yet.",
+  "learningTabCourse": "Course",
+  "learningTabMaterials": "Materials",
+  "learningTabAssignments": "Assignments",
+  "learningTabQuizzes": "Quizzes",
+  "learningProgress": "Topics completed: {done} of {total}",
+  "learningTopicCompleted": "Completed",
+  "learningTopicUpcoming": "Upcoming",
+  "learningNoTopics": "Course topics are not available yet.",
+  "learningNoMaterials": "No materials yet.",
+  "learningMaterialTypeText": "Text",
+  "learningMaterialTypeLink": "Link",
+  "learningMaterialTypeFile": "File",
+  "learningOpenLink": "Open link",
+  "learningDownloadFile": "Download file",
+  "learningNoAssignments": "No assignments yet.",
+  "learningAssignmentDue": "Due: {date}",
+  "learningAssignmentMaxScore": "Max score: {score}",
+  "learningAssignmentStatusNone": "Not submitted",
+  "learningAssignmentStatusSubmitted": "Submitted",
+  "learningAssignmentStatusGraded": "Graded",
+  "learningAssignmentScore": "Score: {score} of {max}",
+  "learningAssignmentLate": "Late",
+  "learningAssignmentFeedback": "Feedback: {feedback}",
+  "learningAssignmentAnswerLabel": "Answer",
+  "learningAssignmentAnswerHint": "Enter your answer or attach a file",
+  "learningAssignmentAttachFile": "Attach file",
+  "learningAssignmentRemoveFile": "Remove file",
+  "learningAssignmentSubmit": "Submit",
+  "learningAssignmentResubmit": "Resubmit",
+  "learningAssignmentSubmitted": "Submission sent.",
+  "learningAssignmentGradedLocked": "The work is graded and cannot be resubmitted.",
+  "learningNoQuizzes": "No quizzes yet.",
+  "learningQuizAttempts": "Attempts: {max}",
+  "learningQuizPassing": "Passing score: {score}%",
+  "learningQuizTimeLimit": "Time limit: {minutes} min",
+  "learningQuizStart": "Start quiz",
+  "learningQuizAttemptTitle": "Attempt #{number}",
+  "learningQuizExpires": "Expires: {date}",
+  "learningQuizSubmit": "Finish quiz",
+  "learningQuizResult": "Result: {percent}% — {status}",
+  "learningQuizPassed": "Passed",
+  "learningQuizFailed": "Failed",
+  "learningQuizPoints": "Points: {points}",
+  "learningQuizAnswer": "Answer",
+  "learningQuizAnswerRequired": "Answer all questions.",
+  "attendanceTitle": "Attendance & makeups",
+  "attendanceWard": "Ward",
+  "attendanceSummary": "Attendance",
+  "attendanceTotal": "Total marks: {count}",
+  "attendancePresent": "Present",
+  "attendanceLate": "Late",
+  "attendanceAbsent": "Absent",
+  "attendanceExcused": "Excused",
+  "attendanceMakeupAttended": "Makeup attended",
+  "attendanceRate": "Attendance rate: {rate}%",
+  "attendanceGradesTitle": "Grades for the period",
+  "attendanceSubmissions": "Assignments: {total} submitted, {graded} graded, {late} late",
+  "attendanceAverageScore": "Average score: {percent}%",
+  "attendanceQuizzes": "Quizzes: {attempts} attempts, {passed} passed",
+  "attendanceMakeupsTitle": "Makeups",
+  "attendanceNoMakeups": "No makeups.",
+  "attendanceMakeupStatusBooked": "Booked",
+  "attendanceMakeupStatusAttended": "Attended",
+  "attendanceMakeupStatusMissed": "Missed",
+  "attendanceMakeupStatusCancelled": "Cancelled",
+  "attendanceMakeupLesson": "Topic: {topic}",
+  "attendanceMakeupTarget": "Target lesson: {date}, {group}",
+  "attendanceCancelMakeup": "Cancel makeup",
+  "attendanceMakeupCancelledSuccess": "Makeup cancelled.",
+  "attendanceMakeupBookedSuccess": "You are booked for a makeup lesson.",
+  "attendanceBookNewTitle": "Book a makeup",
+  "attendanceSelectMissedLesson": "Select a missed lesson",
+  "attendanceNoMissedLessons": "No past lessons available for a makeup.",
+  "attendanceFindSlots": "Find available slots",
+  "attendanceNoMissedAttendance": "No absent or excused mark found for this lesson.",
+  "attendanceNoSlots": "No available slots.",
+  "attendanceSlotFreePlaces": "Free places: {count}",
+  "attendanceBookSlot": "Book",
+  "attendanceMissedLesson": "Missed: {topic}, {date}",
+  "financeTitle": "Finance",
+  "financeWard": "Ward",
+  "financeNoWards": "No confirmed wards.",
+  "financeEmpty": "No finance data yet.",
+  "financeSubscriptions": "Subscriptions",
+  "financeSubscriptionRemaining": "Lessons remaining: {remaining}",
+  "financeSubscriptionUsed": "Used {used} of {total}",
+  "financeSubscriptionValidUntil": "Valid until: {date}",
+  "financeSubscriptionStatusActive": "Active",
+  "financeSubscriptionStatusExhausted": "Exhausted",
+  "financeSubscriptionStatusExpired": "Expired",
+  "financeSubscriptionStatusCancelled": "Cancelled",
+  "financeInvoices": "Invoices",
+  "financeInvoiceStatusUnpaid": "Unpaid",
+  "financeInvoiceStatusPaid": "Paid",
+  "financeInvoiceStatusCancelled": "Cancelled",
+  "financeInvoiceStatusRefunded": "Refunded",
+  "financeInvoicePaidPart": "Paid: {amount}",
+  "financeInvoiceDue": "Due: {date}",
+  "financeInvoiceIssued": "Issued: {date}",
+  "financeLedger": "Lesson ledger",
+  "financeLedgerCharge": "Lesson charge",
+  "financeLedgerRefund": "Refund",
+  "financeLedgerAdjustment": "Adjustment",
+  "financeLedgerTransferOut": "Transfer",
+  "reviewsTitle": "Reviews & ratings",
+  "reviewsCourse": "Course",
+  "reviewsNoCourses": "No courses to review.",
+  "reviewsMyReviews": "My reviews",
+  "reviewsNoReviews": "No reviews yet.",
+  "reviewsRating": "Rating",
+  "reviewsText": "Review text",
+  "reviewsSend": "Send review",
+  "reviewsCreated": "Review sent for moderation.",
+  "reviewsStatusPending": "Pending moderation",
+  "reviewsStatusApproved": "Approved",
+  "reviewsStatusRejected": "Rejected",
+  "reviewsTeacherTitle": "Teacher rating",
+  "reviewsTeacherId": "Teacher ID",
+  "reviewsLoadTeacher": "Load",
+  "reviewsTeacherAverage": "Average rating: {value}",
+  "reviewsTeacherCount": "Ratings: {count}",
+  "reviewsTeacherPublicNotEnough": "Public average appears after {count} ratings.",
+  "reviewsComment": "Comment",
+  "reviewsSaveRating": "Save rating",
+  "reviewsRatingSaved": "Rating saved.",
+  "reviewsCommentPending": "Comment pending moderation",
+  "reviewsNoTeacherComments": "No approved comments yet.",
+  "reviewsTeacherInvalid": "Enter a valid teacher UUID.",
+  "notificationsTitle": "Notifications",
+  "notificationsEmpty": "No notifications yet.",
+  "notificationsTabFeed": "Feed",
+  "notificationsTabPreferences": "Preferences",
+  "notificationsPreferencesEmpty": "No notification preferences yet.",
+  "notificationsMandatory": "Mandatory notifications cannot be disabled.",
+  "notificationsChannelPush": "Push",
+  "notificationsChannelEmail": "Email",
+  "notificationsChannelTelegram": "Telegram",
+  "wardsTitle": "Wards",
+  "wardsTitleStudent": "Family links",
+  "wardsAddTitle": "Add a ward",
+  "wardsEmail": "Student email",
+  "wardsRelation": "Relation",
+  "wardsRelationParent": "Parent",
+  "wardsRelationGuardian": "Guardian",
+  "wardsAdd": "Send request",
+  "wardsEmpty": "No links yet.",
+  "wardsStatusPending": "Pending confirmation",
+  "wardsStatusActive": "Active",
+  "wardsStatusRevoked": "Revoked",
+  "wardsConfirm": "Confirm",
+  "wardsRevoke": "Revoke",
+  "wardsRequestSent": "Request sent to the student.",
+  "wardsConfirmedSuccess": "Link confirmed.",
+  "wardsRevokedSuccess": "Link revoked.",
+  "wardsConfirmedAt": "Confirmed {date}",
+  "wardsPendingForYou": "Requests to confirm",
+  "wardsMyLinks": "My links",
+  "teacherLessonsTitle": "Lessons & attendance",
+  "teacherAssignmentsTitle": "Assignment grading",
+  "teacherAnalyticsTitle": "Analytics",
+  "teacherGroup": "Group",
+  "teacherNoGroups": "No available groups.",
+  "teacherNoLessons": "No lessons yet.",
+  "teacherMarkHeld": "Mark as held",
+  "teacherHeldSuccess": "Lesson marked as held.",
+  "teacherMeetingLink": "Online lesson link",
+  "teacherMeetingLinkHint": "https://...",
+  "teacherPublishLink": "Publish link",
+  "teacherLinkPublished": "Link published.",
+  "teacherAttendance": "Attendance marks",
+  "teacherNoStudents": "No active students in the group.",
+  "teacherReason": "Correction reason",
+  "teacherReasonHint": "If changing existing marks",
+  "teacherSaveAttendance": "Save attendance",
+  "teacherAttendanceSaved": "Attendance saved.",
+  "teacherAssignmentsCreateTitle": "New assignment",
+  "teacherAssignmentTitle": "Title",
+  "teacherAssignmentDescription": "Description",
+  "teacherAssignmentDue": "Due date",
+  "teacherAssignmentMaxScore": "Max score",
+  "teacherAssignmentAllowLate": "Allow late submissions",
+  "teacherAssignmentCreate": "Create assignment",
+  "teacherAssignmentCreated": "Assignment created.",
+  "teacherAssignmentSubmissions": "Submissions",
+  "teacherAssignmentNoSubmissions": "No submissions yet.",
+  "teacherSubmissionText": "Student answer",
+  "teacherSubmissionFile": "File",
+  "teacherSubmissionStudent": "Student: {id}",
+  "teacherSubmissionLate": "Submitted late",
+  "teacherSubmissionGrade": "Score",
+  "teacherSubmissionFeedback": "Feedback",
+  "teacherSubmissionGradeButton": "Grade",
+  "teacherSubmissionGraded": "Submission graded.",
+  "teacherSubmissionStatusSubmitted": "Submitted",
+  "teacherSubmissionStatusGraded": "Graded",
+  "teacherAnalyticsLessons": "Lessons",
+  "teacherAnalyticsHours": "Teaching hours",
+  "teacherAnalyticsGroups": "Active groups",
+  "teacherAnalyticsAttendance": "Attendance",
+  "teacherAnalyticsRating": "Rating",
+  "teacherAnalyticsRatingsCount": "Ratings: {count}",
+  "teacherAnalyticsAccruals": "Accruals",
+  "teacherAnalyticsNoData": "No data for the period.",
+  "errorDeadlinePassed": "The assignment deadline has passed.",
+  "errorAlreadyGraded": "The submission is already graded.",
+  "errorQuizNotAvailable": "The quiz is not available now.",
+  "errorAttemptLimitReached": "No quiz attempts left.",
+  "errorAttemptExpired": "The attempt has expired.",
+  "errorAttemptAlreadyCompleted": "The attempt is already completed.",
+  "errorMakeupAlreadyBooked": "A makeup for this absence is already booked.",
+  "errorMakeupSlotFull": "The selected lesson is full.",
+  "errorMakeupTimeConflict": "You already have a lesson at this time.",
+  "errorMakeupTopicMismatch": "The lesson topic does not match the missed one.",
+  "errorMakeupCancelTooLate": "The makeup can no longer be cancelled.",
+  "errorCourseRecordRequired": "You need an enrollment in a course group.",
+  "errorRatingNotAllowed": "Only the teacher's students can rate them.",
+  "errorSelfRatingForbidden": "You cannot rate yourself.",
+  "errorBranchClosed": "The branch is closed.",
+  "errorPlanOrderViolation": "Course topic order is violated.",
+  "@commonDownloaded": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "@scheduleCancelledReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningProgress": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningAssignmentDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningAssignmentMaxScore": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningAssignmentScore": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningAssignmentFeedback": {
+    "placeholders": {
+      "feedback": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningQuizAttempts": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningQuizPassing": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningQuizTimeLimit": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningQuizAttemptTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningQuizExpires": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningQuizResult": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@learningQuizPoints": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceTotal": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceSubmissions": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "graded": {
+        "type": "String"
+      },
+      "late": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceAverageScore": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceQuizzes": {
+    "placeholders": {
+      "attempts": {
+        "type": "String"
+      },
+      "passed": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceMakeupLesson": {
+    "placeholders": {
+      "topic": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceMakeupTarget": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceSlotFreePlaces": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@attendanceMissedLesson": {
+    "placeholders": {
+      "topic": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@financeSubscriptionRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "@financeSubscriptionUsed": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@financeSubscriptionValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@financeInvoicePaidPart": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@financeInvoiceDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@financeInvoiceIssued": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@reviewsTeacherAverage": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@reviewsTeacherCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@reviewsTeacherPublicNotEnough": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@wardsConfirmedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@teacherSubmissionStudent": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@teacherAnalyticsRatingsCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  }
 }
