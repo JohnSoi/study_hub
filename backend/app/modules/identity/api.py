@@ -20,6 +20,7 @@ from .consts import REFRESH_COOKIE_NAME
 from .models import User, UserDevice
 from .schemas import (
     ChangePasswordRequest,
+    DeviceRegisterRequest,
     DeviceResponse,
     LoginRequest,
     ProfileUpdateRequest,
@@ -33,6 +34,7 @@ from .services import (
     change_user_password,
     issue_session,
     list_user_devices,
+    register_or_update_device,
     register_student,
     revoke_all_user_sessions,
     revoke_family,
@@ -409,5 +411,86 @@ async def delete_device(
 
     Examples:
         >>> response = client.delete("/api/v1/auth/devices/device-1", headers={"Authorization": f"Bearer {access}"})
+    """
+    await revoke_user_device(session, user, device_id)
+
+
+devices_router: APIRouter = APIRouter(prefix="/devices", tags=["devices"])
+
+
+@devices_router.post(
+    "",
+    response_model=DeviceResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Регистрация устройства и FCM-токена",
+)
+async def post_device(
+    payload: DeviceRegisterRequest,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> UserDevice:
+    """
+    Регистрирует устройство пользователя и его FCM-токен.
+
+    Args:
+        payload: Идентификатор устройства, платформа, версия и FCM-токен.
+        user: Пользователь из зависимости `get_current_user`.
+        session: Асинхронная сессия SQLAlchemy.
+
+    Returns:
+        UserDevice: Созданная или обновлённая запись устройства.
+
+    Raises:
+        ConflictError: Если `device_id` уже привязан к другому пользователю
+            (`device_in_use`).
+
+    Notes:
+        Повторная регистрация своего устройства обновляет токен и активность;
+        FCM-токен в ответе не возвращается.
+
+    Examples:
+        >>> response = client.post(
+        ...     "/api/v1/devices",
+        ...     json={"device_id": "device-1", "platform": "android", "fcm_token": "token"},
+        ...     headers=headers,
+        ... )
+    """
+    return await register_or_update_device(
+        session,
+        user,
+        device_id=payload.device_id,
+        platform=payload.platform,
+        app_version=payload.app_version,
+        fcm_token=payload.fcm_token,
+    )
+
+
+@devices_router.delete(
+    "/{device_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Отзыв устройства",
+)
+async def delete_device_root(
+    device_id: str,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    """
+    Отзывает устройство пользователя и связанные refresh-сессии.
+
+    Args:
+        device_id: Идентификатор устройства клиента.
+        user: Пользователь из зависимости `get_current_user`.
+        session: Асинхронная сессия SQLAlchemy.
+
+    Raises:
+        NotFoundError: Если активное устройство пользователя не найдено.
+
+    Notes:
+        Чужие и несуществующие устройства скрываются за `404`; FCM-токен
+        очищается, refresh-семейства устройства отзываются.
+
+    Examples:
+        >>> response = client.delete("/api/v1/devices/device-1", headers=headers)
     """
     await revoke_user_device(session, user, device_id)

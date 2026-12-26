@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
     notification_max_attempts: int = 8
+    notification_retry_base_seconds: int = 60
+    notification_worker_interval_seconds: int = 60
+    telegram_link_code_ttl_seconds: int = 600
     reminder_before_minutes: int = 60
 
     # Кэш и лимиты

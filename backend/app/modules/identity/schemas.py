@@ -267,6 +267,32 @@ class UserResponse(BaseModel):
     created_at: datetime
 
 
+class DeviceRegisterRequest(BaseModel):
+    """
+    Тело запроса регистрации устройства пользователя и FCM-токена.
+
+    Attributes:
+        device_id: Уникальный идентификатор устройства клиента.
+        platform: Платформа устройства (`android`/`ios`/`web`).
+        app_version: Необязательная версия клиента.
+        fcm_token: Необязательный токен Firebase Cloud Messaging.
+
+    Notes:
+        Повторная регистрация того же устройства владельцем обновляет токен и
+        снимает признак отзыва; чужое устройство даёт `409`.
+
+    Examples:
+        >>> DeviceRegisterRequest(device_id="device-1", platform="android", fcm_token="fcm-token")
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str = Field(min_length=1, max_length=128)
+    platform: DevicePlatform
+    app_version: str | None = Field(default=None, max_length=32)
+    fcm_token: str | None = Field(default=None, max_length=512)
+
+
 class DeviceResponse(BaseModel):
     """
     Описание зарегистрированного устройства пользователя.
@@ -321,6 +347,7 @@ class RefreshSessionRecord(BaseModel):
 
 __all__ = [
     "ChangePasswordRequest",
+    "DeviceRegisterRequest",
     "DeviceResponse",
     "IssuedTokens",
     "LoginRequest",

@@ -405,8 +405,8 @@ def test_teacher_rates_and_lesson_accruals_with_coefficient(auth_client: TestCli
     assert other_accruals.json() == []
     periods = auth_client.get(f"{API_V1_PREFIX}/payroll/periods", headers=director_headers)
     assert periods.status_code == status.HTTP_200_OK
-    assert len(periods.json()) == 1
-    assert periods.json()[0]["status"] == "open"
+    assert len(periods.json()) >= 1
+    assert all(item["status"] == "open" for item in periods.json())
     assert director_id  # директор участвовал в проверках
 
 

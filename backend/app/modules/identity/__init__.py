@@ -27,6 +27,7 @@ from .services import (
     get_user_by_id,
     list_user_devices,
     list_users,
+    register_or_update_device,
     revoke_all_user_sessions,
     update_user_account,
 )
@@ -36,15 +37,21 @@ if TYPE_CHECKING:
     from fastapi import APIRouter
 
     auth_router: APIRouter
+    devices_router: APIRouter
 
 
 def __getattr__(name: str) -> Any:
-    """Лениво импортирует роутер, чтобы избежать циклического импорта с app.api.deps."""
+    """Лениво импортирует роутеры, чтобы избежать циклического импорта с app.api.deps."""
 
     if name == "auth_router":
         from .api import router
 
         return router
+
+    if name == "devices_router":
+        from .api import devices_router
+
+        return devices_router
 
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
@@ -72,10 +79,12 @@ __all__ = [
     "count_active_admins",
     "create_admin_account",
     "create_user_account",
+    "devices_router",
     "get_user_by_email",
     "get_user_by_id",
     "list_user_devices",
     "list_users",
+    "register_or_update_device",
     "revoke_all_user_sessions",
     "update_user_account",
 ]

@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import api_v1_router, health_router
 from app.core import API_V1_PREFIX, APP_VERSION, close_redis, dispose_engine, register_exception_handlers, settings
+from app.modules.notifications import run_notification_worker
 from app.modules.organization import run_branch_closure_worker
 from app.modules.schedule import run_meeting_link_worker
 
@@ -36,18 +37,23 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """
     closure_task: asyncio.Task[None] = asyncio.create_task(run_branch_closure_worker())
     meeting_link_task: asyncio.Task[None] = asyncio.create_task(run_meeting_link_worker())
+    notification_task: asyncio.Task[None] = asyncio.create_task(run_notification_worker())
 
     try:
         yield
     finally:
         closure_task.cancel()
         meeting_link_task.cancel()
+        notification_task.cancel()
 
         with suppress(asyncio.CancelledError):
             await closure_task
 
         with suppress(asyncio.CancelledError):
             await meeting_link_task
+
+        with suppress(asyncio.CancelledError):
+            await notification_task
 
         await dispose_engine()
         await close_redis()
