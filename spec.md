@@ -1079,13 +1079,11 @@ VITE_SENTRY_TRACES_SAMPLE_RATE=0
 - **Задачи:** `docker-compose.monitoring.yml` и конфиги (§23.5); дашборды и алерты с проверкой срабатывания; OpenTelemetry → Tempo; Sentry/GlitchTip для backend, web и (опционально) Flutter; `core/audit.py` и подключение всех событий §17; retention-политика.
 - **DoD:** все scrape-таргеты `up`; тестовый алерт доставлен; трейсы видны в Tempo; аудит пишется по всем событиям без секретов и ПД; конфиги мониторинга валидны (`promtool`, `amtool`, `loki -verify-config`).
 
-### Этап 20 — API-ключи и MCP
-- **Задачи:** `api_keys` с scopes и ролью владельца; `/api-keys` (только JWT); `require_auth` для всех доменных эндпоинтов; `created_via`; MCP-сервер с инструментами §22 и middleware ключа; метрики и аудит MCP.
-- **DoD:** тесты всех scopes (`403`), отозванного и просроченного ключа (`401`), лимита (`429`); MCP-клиент проходит полный сценарий (список курсов, перенос занятия, отметка, очередь модерации); денежные инструменты не выводятся.
-
-### Этап 21 — Продакшен, CI и документация
+### Этап 20 — Продакшен, CI и документация
 - **Задачи:** `nginx.prod.conf` (TLS, HTTP→HTTPS, ACME, HSTS, security-заголовки, кэш `/assets`, `no-store` для API); `docker-compose.prod.yml` (`restart: always`, healthcheck, non-root, `no-new-privileges`, volumes, сеть `edge`, `${POSTGRES_PASSWORD:?}`); production-валидация секретов и тесты; `.github/workflows/ci.yml` (backend, frontend, mobile, docker); `README.md` на русском; сборка Flutter-релизов (Android, iOS) в CI.
-- **DoD:** все проверки зелёные; `docker compose -f docker-compose.prod.yml config` валиден; прод-стек поднят с самоподписанным сертификатом; smoke через HTTPS подтверждает роли, публичный сайт, файлы, API-ключи, MCP, мобильный вход; smoke-данные очищены.
+- **DoD:** все проверки зелёные; `docker compose -f docker-compose.prod.yml config` валиден; прод-стек поднят с самоподписанным сертификатом; smoke через HTTPS подтверждает роли, публичный сайт, файлы, мобильный вход; smoke-данные очищены.
+
+> **Отложено:** API-ключи и MCP-сервер (§16.2, §22) в текущий план не входят и в первую версию не реализуются; заготовки ядра (модель/миграция `api_keys`, криптохелперы, `require_auth(scope)`, настройки) оставлены в коде как есть.
 
 ---
 
