@@ -4,6 +4,229 @@
     "tagline": "Learning platform for educational centers and schools"
   },
   "common": {
-    "switchLanguage": "Switch language"
+    "loading": "Loading…",
+    "retry": "Retry",
+    "backHome": "Back to home",
+    "switchLanguage": "Switch language",
+    "languageShort": "RU",
+    "themeToDark": "Dark theme",
+    "themeToLight": "Light theme",
+    "switchTheme": "Switch theme",
+    "weekdays": {
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat",
+      "7": "Sun"
+    },
+    "minutes": "{count} min"
+  },
+  "roles": {
+    "admin": "Administrator",
+    "director": "Director",
+    "academic_head": "Academic head",
+    "teacher": "Teacher",
+    "manager": "Manager",
+    "student": "Student",
+    "parent": "Parent"
+  },
+  "nav": {
+    "home": "Home",
+    "courses": "Courses",
+    "upcomingGroups": "Upcoming groups",
+    "teachers": "Teachers",
+    "branches": "Branches",
+    "reviews": "Reviews",
+    "apply": "Apply",
+    "login": "Log in",
+    "register": "Register",
+    "account": "Account",
+    "admin": "Administration",
+    "logout": "Log out",
+    "mainNavigation": "Main navigation"
+  },
+  "footer": {
+    "tagline": "StudyHub — courses, schedule, makeups, subscriptions and reports in one place.",
+    "rights": "© {year} StudyHub"
+  },
+  "home": {
+    "badge": "Education without extra bureaucracy",
+    "title": "Manage learning in one place",
+    "text": "Public course catalog, strict plans, schedule, attendance, subscriptions and reports for educational centers and online schools.",
+    "coursesCta": "Browse courses",
+    "applyCta": "Submit an application",
+    "features": {
+      "courses": {
+        "title": "Courses and plans",
+        "text": "Structured programs with topics, pricing plans and open group enrollments."
+      },
+      "schedule": {
+        "title": "Schedule and lessons",
+        "text": "Upcoming groups with schedules, branch time zones and available places."
+      },
+      "teachers": {
+        "title": "Teachers",
+        "text": "Public teacher profiles with experience and biographies."
+      }
+    }
+  },
+  "courses": {
+    "title": "Course catalog",
+    "subtitle": "Choose a program and explore its learning plan.",
+    "empty": "There are no published courses yet.",
+    "durationMinutes": "{minutes} min",
+    "details": "View details",
+    "planTitle": "Course plan",
+    "planEmpty": "The course plan is being finalized.",
+    "pricesTitle": "Tuition fees",
+    "pricesEmpty": "Prices will appear once enrollment opens.",
+    "priceMeta": "{lessons} lessons · {city}",
+    "cityUnknown": "Online",
+    "teachersTitle": "Course teachers",
+    "teachersEmpty": "Teachers will be announced later.",
+    "reviewsTitle": "Course reviews",
+    "reviewsEmpty": "There are no approved reviews yet.",
+    "backToCatalog": "All courses",
+    "applyCta": "Submit an application",
+    "plannedMinutes": "{minutes} min"
+  },
+  "delivery": {
+    "offline": "Offline",
+    "online": "Online"
+  },
+  "upcoming": {
+    "title": "Upcoming groups",
+    "subtitle": "Groups starting soon at open branches.",
+    "empty": "There are no open enrollments right now.",
+    "startDate": "Starts: {date}",
+    "startLabel": "Start date",
+    "freePlaces": "Available places: {count}",
+    "scheduleTitle": "Schedule",
+    "durationMinutes": "{minutes} min",
+    "applyCta": "Enroll",
+    "location": "Room: {location}"
+  },
+  "teachers": {
+    "title": "Teachers",
+    "subtitle": "Meet the StudyHub teachers.",
+    "empty": "There are no published teacher profiles yet.",
+    "details": "Teacher details",
+    "bioEmpty": "Profile description is being finalized.",
+    "backToTeachers": "All teachers"
+  },
+  "branches": {
+    "title": "Branches",
+    "subtitle": "Addresses and online learning environments.",
+    "empty": "There are no public branches yet.",
+    "online": "Online campus",
+    "offline": "Offline branch",
+    "addressMissing": "Address to be confirmed",
+    "timezone": "Time zone: {timezone}"
+  },
+  "reviews": {
+    "title": "Course reviews",
+    "subtitle": "Student reviews approved by moderation.",
+    "empty": "There are no approved reviews yet.",
+    "ratingValue": "Rating {rating} out of 5",
+    "byAuthor": "Author: {author}",
+    "dateLabel": "Date: {date}"
+  },
+  "lead": {
+    "title": "Application for training",
+    "subtitle": "Leave your contact details and a manager will help you choose a group.",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "phone": "Phone",
+    "phonePlaceholder": "+7 900 000-00-00",
+    "email": "Email",
+    "emailPlaceholder": "Your email",
+    "course": "Course of interest",
+    "courseNotSelected": "Not selected",
+    "branch": "Preferred branch",
+    "branchNotSelected": "Any branch",
+    "comment": "Comment",
+    "commentPlaceholder": "Preferred time, questions and wishes",
+    "submit": "Submit application",
+    "submitting": "Sending…",
+    "successTitle": "Application submitted",
+    "successMessage": "We have received your details and will contact you soon.",
+    "newRequest": "Submit another application",
+    "optionsLoading": "Loading options…",
+    "errors": {
+      "nameRequired": "Please enter your name.",
+      "contactRequired": "Please provide a phone number or email."
+    }
+  },
+  "auth": {
+    "loginTitle": "Log in to StudyHub",
+    "loginSubtitle": "Log in to open your account.",
+    "registerTitle": "Student registration",
+    "registerSubtitle": "Create a free student account.",
+    "email": "Email",
+    "emailPlaceholder": "Your email",
+    "password": "Password",
+    "passwordPlaceholder": "At least 15 characters",
+    "fullName": "Full name",
+    "fullNamePlaceholder": "John Smith",
+    "loginButton": "Log in",
+    "loginSubmitting": "Logging in…",
+    "registerButton": "Register",
+    "registerSubmitting": "Creating account…",
+    "passwordHint": "Password must contain 15 to 128 characters.",
+    "noAccount": "No account yet?",
+    "goRegister": "Register",
+    "haveAccount": "Already have an account?",
+    "goLogin": "Log in",
+    "sessionExpired": "Your session has expired. Please log in again."
+  },
+  "account": {
+    "title": "Account",
+    "subtitle": "Your profile and main account details.",
+    "profileTitle": "Profile",
+    "fullName": "Full name",
+    "email": "Email",
+    "role": "Role",
+    "logout": "Log out of account",
+    "greeting": "Hello, {name}!"
+  },
+  "admin": {
+    "title": "Administrator panel",
+    "subtitle": "StudyHub internal section.",
+    "description": "Management of users, branches, reference data and finance."
+  },
+  "forbidden": {
+    "code": "403",
+    "title": "Access denied",
+    "message": "Your role does not have enough permissions to view this page."
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Page not found",
+    "message": "The link may be outdated or the page may have been moved."
+  },
+  "errors": {
+    "network": "Could not reach the server. Check your connection and try again.",
+    "timeout": "The server did not respond in time. Please try again.",
+    "unknown": "Could not complete the action. Please try again.",
+    "unauthorized": "Please log in to continue.",
+    "invalid_credentials": "Incorrect email or password.",
+    "session_expired": "Your session has expired. Please log in again.",
+    "forbidden": "You do not have enough permissions for this action.",
+    "not_found": "The requested data was not found.",
+    "conflict": "The action conflicts with the current state of the data.",
+    "validation_error": "Please check the entered data.",
+    "invalid_password": "Password must contain 15 to 128 characters.",
+    "email_taken": "A user with this email is already registered.",
+    "rate_limit_exceeded": "Too many requests. Please try again a little later.",
+    "branch_closed": "The selected branch is closed for applications.",
+    "branch_unavailable": "The selected branch is unavailable.",
+    "course_unavailable": "The selected course is unavailable.",
+    "lead_contact_required": "Please provide a phone number or email.",
+    "invalid_lead_name": "Please enter your name.",
+    "course_record_required": "Only students enrolled in the course can leave a review.",
+    "internal_error": "Internal server error. Please try again later.",
+    "service_unavailable": "The service is temporarily unavailable. Please try again later."
   }
 }

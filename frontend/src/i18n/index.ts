@@ -11,7 +11,9 @@ import ru from "./locales/ru.json";
  */
 export type Locale = "ru" | "en";
 
-const savedLocale: string | null = localStorage.getItem("studyhub.locale");
+const SAVED_LOCALE_KEY = "studyhub.locale";
+
+const savedLocale: string | null = localStorage.getItem(SAVED_LOCALE_KEY);
 const initialLocale: Locale = savedLocale === "en" ? "en" : "ru";
 
 document.documentElement.lang = initialLocale;
@@ -27,6 +29,20 @@ export const i18n = createI18n({
 });
 
 /**
+ * Возвращает текущий язык интерфейса.
+ *
+ * @returns Текущая локаль (`ru` или `en`).
+ * @throws Не выбрасывает исключений.
+ * @remarks Используется API-клиентом для заголовка `Accept-Language` и
+ *          Pinia-хранилищем `ui` для синхронизации состояния.
+ * @example
+ * const locale = getCurrentLocale();
+ */
+export function getCurrentLocale(): Locale {
+  return i18n.global.locale.value === "en" ? "en" : "ru";
+}
+
+/**
  * Переключает язык интерфейса и сохраняет выбор в localStorage.
  *
  * @param locale - Новый язык интерфейса (`ru` или `en`).
@@ -39,6 +55,6 @@ export const i18n = createI18n({
  */
 export function setLocale(locale: Locale): void {
   i18n.global.locale.value = locale;
-  localStorage.setItem("studyhub.locale", locale);
+  localStorage.setItem(SAVED_LOCALE_KEY, locale);
   document.documentElement.lang = locale;
 }
