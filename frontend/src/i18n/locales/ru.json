@@ -8,9 +8,8 @@
     "retry": "Повторить",
     "backHome": "На главную",
     "switchLanguage": "Переключить язык",
-    "languageShort": "EN",
-    "themeToDark": "Тёмная тема",
-    "themeToLight": "Светлая тема",
+    "languageRu": "RU",
+    "languageEn": "EN",
     "switchTheme": "Переключить тему",
     "weekdays": {
       "1": "Пн",

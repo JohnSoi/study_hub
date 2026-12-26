@@ -8,9 +8,8 @@
     "retry": "Retry",
     "backHome": "Back to home",
     "switchLanguage": "Switch language",
-    "languageShort": "RU",
-    "themeToDark": "Dark theme",
-    "themeToLight": "Light theme",
+    "languageRu": "RU",
+    "languageEn": "EN",
     "switchTheme": "Switch theme",
     "weekdays": {
       "1": "Mon",

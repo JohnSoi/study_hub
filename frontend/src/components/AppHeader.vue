@@ -2,23 +2,30 @@
  * Верхняя навигационная панель StudyHub: разделы, язык, тема и аккаунт.
  */
 <script setup lang="ts">
+import { computed, onMounted, ref, type ComputedRef, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 
+import { fetchPublicBranches, fetchPublicTeachers } from "../api/public";
 import { useAuthStore } from "../stores/auth";
-import { useUiStore } from "../stores/ui";
+
+import LanguageSwitcher from "./LanguageSwitcher.vue";
+import ThemeToggle from "./ThemeToggle.vue";
+
+type NavRequirement = "teachers" | "branches";
 
 interface NavItem {
   name: string;
   labelKey: string;
+  requires?: NavRequirement;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
   { name: "home", labelKey: "nav.home" },
   { name: "courses", labelKey: "nav.courses" },
   { name: "upcoming-groups", labelKey: "nav.upcomingGroups" },
-  { name: "teachers", labelKey: "nav.teachers" },
-  { name: "branches", labelKey: "nav.branches" },
+  { name: "teachers", labelKey: "nav.teachers", requires: "teachers" },
+  { name: "branches", labelKey: "nav.branches", requires: "branches" },
   { name: "reviews", labelKey: "nav.reviews" },
   { name: "apply", labelKey: "nav.apply" },
 ];
@@ -26,7 +33,45 @@ const NAV_ITEMS: readonly NavItem[] = [
 const { t } = useI18n();
 const router = useRouter();
 const auth = useAuthStore();
-const ui = useUiStore();
+const hasTeachers: Ref<boolean> = ref<boolean>(false);
+const hasBranches: Ref<boolean> = ref<boolean>(false);
+
+const visibleNavItems: ComputedRef<NavItem[]> = computed<NavItem[]>(() =>
+  NAV_ITEMS.filter((item: NavItem) => {
+    if (item.requires === "teachers") {
+      return hasTeachers.value;
+    }
+
+    if (item.requires === "branches") {
+      return hasBranches.value;
+    }
+
+    return true;
+  }),
+);
+
+/**
+ * Проверяет наличие публичных преподавателей и филиалов для показа пунктов меню.
+ *
+ * @returns Промис, завершающийся после попытки загрузки обоих публичных списков.
+ * @throws Не выбрасывает исключений: при ошибке соответствующий пункт скрывается.
+ * @remarks Запросы выполняются параллельно; пустой список или ошибка скрывают
+ *          пункт навигации «Преподаватели» или «Филиалы».
+ * @example
+ * await loadNavigationAvailability();
+ */
+async function loadNavigationAvailability(): Promise<void> {
+  const [branchesResult, teachersResult] = await Promise.allSettled([
+    fetchPublicBranches(),
+    fetchPublicTeachers(),
+  ]);
+  hasBranches.value = branchesResult.status === "fulfilled" && branchesResult.value.length > 0;
+  hasTeachers.value = teachersResult.status === "fulfilled" && teachersResult.value.length > 0;
+}
+
+onMounted(() => {
+  void loadNavigationAvailability();
+});
 
 /**
  * Завершает сессию пользователя и возвращает на главную страницу.
@@ -78,7 +123,7 @@ function navLinkClass(isActive: boolean): string {
 
       <nav class="flex flex-1 flex-wrap items-center gap-1" :aria-label="t('nav.mainNavigation')">
         <RouterLink
-          v-for="item in NAV_ITEMS"
+          v-for="item in visibleNavItems"
           :key="item.name"
           :to="{ name: item.name }"
           custom
@@ -91,22 +136,8 @@ function navLinkClass(isActive: boolean): string {
       </nav>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          :aria-label="t('common.switchLanguage')"
-          class="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          @click="ui.toggleLocale"
-        >
-          {{ t("common.languageShort") }}
-        </button>
-        <button
-          type="button"
-          :aria-label="t('common.switchTheme')"
-          class="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          @click="ui.toggleTheme"
-        >
-          {{ ui.theme === "dark" ? t("common.themeToLight") : t("common.themeToDark") }}
-        </button>
+        <LanguageSwitcher />
+        <ThemeToggle />
 
         <template v-if="auth.isAuthenticated && auth.user">
           <RouterLink

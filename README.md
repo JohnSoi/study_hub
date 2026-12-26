@@ -12,7 +12,7 @@
 ## Стек
 
 - **Бэкенд:** Python 3.12+, FastAPI, SQLAlchemy 2.0 (async), PostgreSQL 16, Alembic, Redis 7, Pydantic v2, `pydantic-settings`
-- **Фронтенд:** Vue 3, TypeScript, Vite 6, Tailwind CSS v4, Pinia, Vue Router, vue-i18n (RU/EN), axios
+- **Фронтенд:** Vue 3, TypeScript, Vite 6, Tailwind CSS v4, Pinia, Vue Router, vue-i18n (RU/EN), axios, `@lucide/vue`
 - **Мобильное приложение:** Flutter/Dart 3 (`mobile/`)
 - **Инфраструктура:** Docker Compose, Nginx, локальное файловое хранилище `./data/uploads`
 - **Мониторинг (следующие этапы):** JSON-логи, Prometheus, Grafana, Loki, Tempo, Alertmanager; опционально Sentry/GlitchTip и OpenTelemetry
