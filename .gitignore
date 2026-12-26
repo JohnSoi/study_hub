@@ -28,3 +28,10 @@ mobile/ios/.symlinks/
 # Загрузки пользователей
 data/uploads/*
 !data/uploads/.gitkeep
+
+# Сертификаты и ACME-файлы production Nginx (генерируются/монтируются отдельно)
+nginx/certs/*.pem
+nginx/certs/*.key
+nginx/certs/*.crt
+nginx/acme/*
+!nginx/acme/.gitkeep

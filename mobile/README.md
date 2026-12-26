@@ -111,3 +111,13 @@ Access-токен хранится только в памяти; refresh-ток�
 - В локальном окружении нет Android-эмулятора/устройства, поэтому интеграционные тесты на
   эмуляторе не запускались; сценарии покрыты widget/unit-тестами и web-smoke. Реальный FCM
   отключён по умолчанию.
+
+## CI и релизные сборки
+
+`.github/workflows/ci.yml` запускает `flutter analyze --no-pub` и `flutter test --no-pub` на
+Flutter 3.50.4, а также собирает релизные артефакты: `flutter build apk --release --no-pub`
+(job `mobile-android-release`, артефакт `studyhub-android-apk`) и
+`flutter build ios --release --no-codesign --no-pub` (job `mobile-ios-release`, артефакт
+`studyhub-ios-app`). Адрес API и версия передаются через `--dart-define=API_BASE_URL=...`
+(repository variable `API_BASE_URL`, дефолт `https://studyhub.example.com`) и
+`--dart-define=APP_VERSION=...` (repository variable `APP_VERSION`, дефолт `1.0.0`).

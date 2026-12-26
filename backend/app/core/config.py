@@ -4,10 +4,19 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from .consts import UTF8_ENCODING
+from .consts import (
+    PRODUCTION_ENVIRONMENT,
+    PRODUCTION_PLACEHOLDER_MARKERS,
+    PRODUCTION_REQUIRED_SECRETS,
+    PRODUCTION_SECRET_MIN_LENGTHS,
+    PRODUCTION_WEAK_SECRET_VALUES,
+    UTF8_ENCODING,
+)
 
 
 class Settings(BaseSettings):
@@ -28,6 +37,7 @@ class Settings(BaseSettings):
         env_file_encoding=UTF8_ENCODING,
         extra="ignore",
         case_sensitive=False,
+        hide_input_in_errors=True,
     )
 
     # Приложение
@@ -132,6 +142,70 @@ class Settings(BaseSettings):
     grafana_admin_password: str = ""
     grafana_port: int = 3000
     alert_webhook_url: str = ""
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> Self:
+        """
+        Проверяет обязательность и стойкость секретов в production.
+
+        Returns:
+            Self: Текущий экземпляр настроек при успешной проверке.
+
+        Raises:
+            ValueError: Если в `ENVIRONMENT=production` обязательный секрет
+                отсутствует, короче минимальной длины или является заглушкой.
+
+        Notes:
+            Проверяются `JWT_SECRET_KEY` (≥ 32), `IP_HASH_SALT` (≥ 32),
+            заполненность `FIELD_ENCRYPTION_KEY` и `POSTGRES_PASSWORD` (≥ 16);
+            `GRAFANA_ADMIN_PASSWORD` проверяется (≥ 16), если задан.
+            Сообщение об ошибке содержит только имена полей и требования,
+            без значений секретов; `hide_input_in_errors` скрывает входные данные.
+
+        Examples:
+            >>> Settings(_env_file=None, environment="production", jwt_secret_key="x" * 32, ...)
+        """
+
+        if self.environment.strip().lower() != PRODUCTION_ENVIRONMENT:
+            return self
+
+        problems: list[str] = []
+
+        for field_name in PRODUCTION_REQUIRED_SECRETS:
+            secret_value: str = str(getattr(self, field_name) or "").strip()
+            problems.extend(self._validate_production_secret(field_name, secret_value))
+
+        grafana_password: str = self.grafana_admin_password.strip()
+
+        if grafana_password:
+            problems.extend(self._validate_production_secret("grafana_admin_password", grafana_password))
+
+        if problems:
+            raise ValueError("Некорректная production-конфигурация: " + "; ".join(dict.fromkeys(problems)))
+
+        return self
+
+    def _validate_production_secret(self, field_name: str, value: str) -> list[str]:
+        """Возвращает список проблем production-секрета без раскрытия значения."""
+
+        problems: list[str] = []
+        env_name: str = field_name.upper()
+        min_length: int | None = PRODUCTION_SECRET_MIN_LENGTHS.get(field_name)
+
+        if not value:
+            return [f"{env_name} обязателен в production"]
+
+        if min_length is not None and len(value) < min_length:
+            problems.append(f"{env_name} должен быть не короче {min_length} символов")
+
+        normalized: str = value.lower()
+
+        if normalized in PRODUCTION_WEAK_SECRET_VALUES or any(
+            marker in normalized for marker in PRODUCTION_PLACEHOLDER_MARKERS
+        ):
+            problems.append(f"{env_name} не должен быть значением-заглушкой")
+
+        return problems
 
     @property
     def cors_origins_list(self) -> list[str]:

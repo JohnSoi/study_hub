@@ -206,6 +206,40 @@ PHONE_VALUE_PATTERN: re.Pattern[str] = re.compile(r"(?<!\d)(?:\+?\d[\s\-()]*){10
 TELEGRAM_TOKEN_PATTERN: re.Pattern[str] = re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")
 METRICS_PATH: str = "/metrics"
 METRICS_NAMESPACE: str = "studyhub"
+
+PRODUCTION_ENVIRONMENT: str = "production"
+PRODUCTION_SECRET_MIN_LENGTHS: dict[str, int] = {
+    "jwt_secret_key": 32,
+    "ip_hash_salt": 32,
+    "postgres_password": 16,
+    "grafana_admin_password": 16,
+}
+PRODUCTION_REQUIRED_SECRETS: tuple[str, ...] = (
+    "jwt_secret_key",
+    "ip_hash_salt",
+    "field_encryption_key",
+    "postgres_password",
+)
+PRODUCTION_PLACEHOLDER_MARKERS: tuple[str, ...] = (
+    "change-me",
+    "change_me",
+    "changeme",
+    "placeholder",
+    "dummy",
+    "example",
+    "studyhub",
+)
+PRODUCTION_WEAK_SECRET_VALUES: frozenset[str] = frozenset(
+    {
+        "secret",
+        "password",
+        "password123",
+        "admin",
+        "test",
+        "default",
+        "change",
+    }
+)
 RATE_LIMIT_LUA_SCRIPT: str = """
 local now = redis.call('TIME')
 local now_seconds = tonumber(now[1])
