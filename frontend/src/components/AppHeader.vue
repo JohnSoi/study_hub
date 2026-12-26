@@ -31,6 +31,19 @@ const NAV_ITEMS: readonly NavItem[] = [
   { name: "apply", labelKey: "nav.apply" },
 ];
 
+const LOGIN_TONE: string =
+  "border border-indigo-200 bg-indigo-50 text-indigo-700 hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/25";
+const REGISTER_TONE: string =
+  "border border-indigo-600 bg-indigo-600 text-white hover:border-indigo-500 hover:bg-indigo-500 dark:border-indigo-500 dark:bg-indigo-500 dark:hover:border-indigo-400 dark:hover:bg-indigo-400";
+const DESKTOP_AUTH_BASE: string =
+  "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950";
+const MOBILE_AUTH_BASE: string =
+  "flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950";
+const DESKTOP_LOGIN_STYLE: string = `${DESKTOP_AUTH_BASE} ${LOGIN_TONE}`;
+const DESKTOP_REGISTER_STYLE: string = `${DESKTOP_AUTH_BASE} ${REGISTER_TONE}`;
+const MOBILE_LOGIN_STYLE: string = `${MOBILE_AUTH_BASE} ${LOGIN_TONE}`;
+const MOBILE_REGISTER_STYLE: string = `${MOBILE_AUTH_BASE} ${REGISTER_TONE}`;
+
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -204,17 +217,11 @@ onMounted(() => {
             </button>
           </template>
           <template v-else>
-            <RouterLink
-              :to="{ name: 'login' }"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
+            <RouterLink :to="{ name: 'login' }" :class="DESKTOP_LOGIN_STYLE">
               <LogIn :size="14" aria-hidden="true" />
               {{ t("nav.login") }}
             </RouterLink>
-            <RouterLink
-              :to="{ name: 'register' }"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
+            <RouterLink :to="{ name: 'register' }" :class="DESKTOP_REGISTER_STYLE">
               <UserPlus :size="14" aria-hidden="true" />
               {{ t("nav.register") }}
             </RouterLink>
@@ -286,17 +293,14 @@ onMounted(() => {
           </button>
         </template>
         <template v-else>
-          <RouterLink
-            :to="{ name: 'login' }"
-            class="flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            @click="closeMobile"
-          >
+          <RouterLink :to="{ name: 'login' }" :class="MOBILE_LOGIN_STYLE" @click="closeMobile">
             <LogIn :size="16" aria-hidden="true" />
             {{ t("nav.login") }}
           </RouterLink>
           <RouterLink
             :to="{ name: 'register' }"
-            class="mt-1 flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            class="mt-1"
+            :class="MOBILE_REGISTER_STYLE"
             @click="closeMobile"
           >
             <UserPlus :size="16" aria-hidden="true" />
