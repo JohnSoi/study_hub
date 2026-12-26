@@ -1,0 +1,91 @@
+{
+  "@@locale": "en",
+  "appTitle": "StudyHub",
+  "loading": "Loading…",
+  "retry": "Retry",
+  "settingsTitle": "Settings",
+  "settingsTheme": "Theme",
+  "settingsLanguage": "Language",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "languageRussian": "Russian",
+  "languageEnglish": "English",
+  "updateTitle": "Update required",
+  "updateMessage": "Please update StudyHub to version {minVersion} or newer. Current version: {appVersion}.",
+  "@updateMessage": {
+    "placeholders": {
+      "minVersion": {
+        "type": "String"
+      },
+      "appVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "startupErrorTitle": "Cannot start",
+  "loginTitle": "Log in to StudyHub",
+  "loginSubtitle": "Use your StudyHub account to continue.",
+  "emailLabel": "Email",
+  "emailHint": "Your email",
+  "passwordLabel": "Password",
+  "passwordHint": "At least 15 characters",
+  "loginButton": "Log in",
+  "loggingIn": "Logging in…",
+  "registerLinkPrompt": "No account yet?",
+  "registerLink": "Register",
+  "sessionExpired": "Your session has expired. Please log in again.",
+  "registerTitle": "Student registration",
+  "registerSubtitle": "Create a free student account.",
+  "fullNameLabel": "Full name",
+  "fullNameHint": "John Smith",
+  "passwordRequirements": "Password must contain 15 to 128 characters.",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "registerButton": "Register",
+  "registering": "Creating account…",
+  "loginLinkPrompt": "Already have an account?",
+  "loginLink": "Log in",
+  "validationRequired": "This field is required.",
+  "validationEmailInvalid": "Enter a valid email address.",
+  "validationPasswordShort": "Password must contain at least 15 characters.",
+  "homeTitle": "StudyHub",
+  "homeSubtitle": "You are signed in to the StudyHub mobile app.",
+  "welcome": "Hello, {name}!",
+  "@welcome": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "roleLabel": "Role",
+  "logout": "Log out",
+  "logoutConfirmTitle": "Log out?",
+  "logoutConfirmMessage": "You will need to sign in again to continue.",
+  "cancel": "Cancel",
+  "confirmLogout": "Log out",
+  "roleStudent": "Student",
+  "roleTeacher": "Teacher",
+  "roleParent": "Parent",
+  "roleAdmin": "Administrator",
+  "roleDirector": "Director",
+  "roleAcademicHead": "Academic head",
+  "roleManager": "Manager",
+  "errorNetwork": "Could not reach the server. Check your connection and try again.",
+  "errorTimeout": "The server did not respond in time. Please try again.",
+  "errorUnknown": "Could not complete the action. Please try again.",
+  "errorInvalidCredentials": "Incorrect email or password.",
+  "errorEmailTaken": "A user with this email is already registered.",
+  "errorInvalidPassword": "Password must contain 15 to 128 characters.",
+  "errorValidation": "Please check the entered data.",
+  "errorRateLimit": "Too many requests. Please try again a little later.",
+  "errorSessionExpired": "Your session has expired. Please log in again.",
+  "errorDeviceInUse": "This device is already linked to another account.",
+  "errorInternal": "Internal server error. Please try again later.",
+  "errorServiceUnavailable": "The service is temporarily unavailable. Please try again later.",
+  "errorForbidden": "You do not have enough permissions for this action.",
+  "errorBadRequest": "The request is invalid.",
+  "errorNotFound": "The requested data was not found.",
+  "errorConflict": "The action conflicts with the current state of the data."
+}
