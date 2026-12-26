@@ -37,7 +37,7 @@ async function submitLogin(): Promise<void> {
   try {
     await auth.login(email.value.trim(), password.value);
     const redirect: string | null = safeRedirectPath(route.query.redirect);
-    await router.replace(redirect ?? { name: "account" });
+    await router.replace(redirect ?? { name: "cabinet-home" });
   } catch (error) {
     errorKey.value = resolveErrorKey(error);
   } finally {

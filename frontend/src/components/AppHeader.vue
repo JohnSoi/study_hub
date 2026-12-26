@@ -193,14 +193,14 @@ onMounted(() => {
         <div class="hidden items-center gap-2 lg:flex">
           <template v-if="auth.isAuthenticated && auth.user">
             <RouterLink
-              :to="{ name: 'account' }"
+              :to="{ name: 'cabinet-home' }"
               class="rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             >
               {{ t("nav.account") }}
             </RouterLink>
             <RouterLink
               v-if="auth.user.role === 'admin'"
-              :to="{ name: 'admin' }"
+              :to="{ name: 'admin-users' }"
               class="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               {{ t("nav.admin") }}
@@ -267,7 +267,7 @@ onMounted(() => {
             <span>{{ t(`roles.${auth.user.role}`) }}</span>
           </div>
           <RouterLink
-            :to="{ name: 'account' }"
+            :to="{ name: 'cabinet-home' }"
             class="mt-2 flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
             @click="closeMobile"
           >
@@ -276,7 +276,7 @@ onMounted(() => {
           </RouterLink>
           <RouterLink
             v-if="auth.user.role === 'admin'"
-            :to="{ name: 'admin' }"
+            :to="{ name: 'admin-users' }"
             class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
             @click="closeMobile"
           >

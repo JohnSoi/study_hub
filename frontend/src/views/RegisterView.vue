@@ -40,7 +40,7 @@ async function submitRegister(): Promise<void> {
       full_name: fullName.value.trim(),
     });
     const redirect: string | null = safeRedirectPath(route.query.redirect);
-    await router.replace(redirect ?? { name: "account" });
+    await router.replace(redirect ?? { name: "cabinet-home" });
   } catch (error) {
     errorKey.value = resolveErrorKey(error);
   } finally {

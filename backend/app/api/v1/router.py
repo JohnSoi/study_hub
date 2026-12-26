@@ -11,7 +11,7 @@ from app.modules.catalog import catalog_router
 from app.modules.compensation import compensation_router
 from app.modules.crm import crm_router
 from app.modules.feedback import feedback_router
-from app.modules.groups import groups_router
+from app.modules.groups import groups_router, guardians_router
 from app.modules.identity import auth_router, devices_router
 from app.modules.learning import learning_router
 from app.modules.notifications import notifications_router
@@ -27,6 +27,7 @@ router.include_router(auth_router)
 router.include_router(organization_router)
 router.include_router(catalog_router)
 router.include_router(groups_router)
+router.include_router(guardians_router)
 router.include_router(schedule_router)
 router.include_router(attendance_router)
 router.include_router(learning_router)

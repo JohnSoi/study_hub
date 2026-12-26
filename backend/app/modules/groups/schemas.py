@@ -7,12 +7,12 @@ from decimal import Decimal
 from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.core import LessonFormat
 
 from .consts import LOCAL_TIME_PATTERN
-from .types import GroupStatus, GroupStudentStatus
+from .types import GroupStatus, GroupStudentStatus, GuardianLinkStatus
 
 
 class GroupCreateRequest(BaseModel):
@@ -559,6 +559,61 @@ class PublicGroupTeacherRef(BaseModel):
     group_id: UUID
 
 
+class GuardianLinkCreateRequest(BaseModel):
+    """
+    Тело запроса создания связи «родитель/куратор — студент».
+
+    Attributes:
+        student_email: Email студента, с которым устанавливается связь.
+        relation: Тип родственной связи (по умолчанию `parent`).
+
+    Notes:
+        Создаёт связь в статусе `pending`; подтверждает её студент.
+
+    Examples:
+        >>> GuardianLinkCreateRequest(student_email="student@example.com", relation="parent")
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    student_email: EmailStr
+    relation: str = Field(default="parent", min_length=1, max_length=32)
+
+
+class GuardianLinkResponse(BaseModel):
+    """
+    Представление связи «родитель/куратор — студент».
+
+    Attributes:
+        id: UUID связи.
+        guardian_id: UUID родителя или куратора.
+        guardian_full_name: Полное имя родителя или куратора.
+        student_id: UUID студента.
+        student_full_name: Полное имя студента.
+        relation: Тип родственной связи.
+        status: Статус связи (`pending`/`active`/`revoked`).
+        confirmed_at: Время подтверждения связи студентом (UTC) или `null`.
+        created_at: Время создания связи (UTC).
+
+    Notes:
+        Персональные данные ограничены ФИО участников; пары «родитель — студент»
+        уникальны среди активных и ожидающих подтверждения связей.
+
+    Examples:
+        >>> GuardianLinkResponse(...)
+    """
+
+    id: UUID
+    guardian_id: UUID
+    guardian_full_name: str
+    student_id: UUID
+    student_full_name: str
+    relation: str
+    status: GuardianLinkStatus
+    confirmed_at: datetime | None
+    created_at: datetime
+
+
 __all__ = [
     "AcademicHeadUpdateRequest",
     "ActiveGroupRef",
@@ -575,6 +630,8 @@ __all__ = [
     "GroupTeacherResponse",
     "GroupTransferRequest",
     "GroupUpdateRequest",
+    "GuardianLinkCreateRequest",
+    "GuardianLinkResponse",
     "PublicGroupTeacherRef",
     "PublicRecruitingGroupRef",
     "PublicScheduleSlotRef",

@@ -227,6 +227,527 @@
     "invalid_lead_name": "Укажите имя.",
     "course_record_required": "Оставить отзыв могут только студенты с записью на курс.",
     "internal_error": "Внутренняя ошибка сервера. Попробуйте позже.",
-    "service_unavailable": "Сервис временно недоступен. Попробуйте позже."
+    "service_unavailable": "Сервис временно недоступен. Попробуйте позже.",
+    "moderation_reason_required": "Укажите причину отклонения.",
+    "guardian_link_exists": "Связь с этим студентом уже существует или ожидает подтверждения.",
+    "guardian_link_not_pending": "Связь уже подтверждена или отозвана.",
+    "already_graded": "Сдача уже оценена.",
+    "deadline_passed": "Срок сдачи истёк.",
+    "quiz_not_available": "Тест сейчас недоступен.",
+    "attempt_limit_reached": "Лимит попыток исчерпан.",
+    "attempt_expired": "Время попытки истекло.",
+    "attempt_already_completed": "Попытка уже завершена."
+  },
+  "cabinet": {
+    "title": "Личный кабинет",
+    "welcome": "Здравствуйте, {name}!",
+    "navigation": "Разделы кабинета",
+    "common": {
+      "actions": "Действия",
+      "active": "Активен",
+      "inactive": "Неактивен",
+      "activate": "Активировать",
+      "deactivate": "Деактивировать",
+      "create": "Создать",
+      "created": "Создано",
+      "updated": "Сохранено",
+      "cancel": "Отмена",
+      "save": "Сохранить",
+      "saving": "Сохраняем…",
+      "status": "Статус",
+      "open": "Открыт",
+      "closed": "Закрыт",
+      "manage": "Управление",
+      "view": "Просмотр",
+      "noBranch": "Без филиала",
+      "noCourse": "Без курса",
+      "search": "Поиск",
+      "searchPlaceholder": "Имя или email",
+      "searchAction": "Найти"
+    },
+    "nav": {
+      "users": "Пользователи",
+      "branches": "Филиалы",
+      "payroll": "Ставки и ведомость",
+      "finance": "Финансы",
+      "moderation": "Модерация",
+      "analytics": "Аналитика",
+      "staff": "Сотрудники",
+      "groups": "Группы",
+      "lessons": "Занятия",
+      "makeups": "Отработки",
+      "teachers": "Преподаватели",
+      "assignments": "Задания",
+      "quizzes": "Тесты",
+      "profile": "Профиль",
+      "leads": "Лиды",
+      "accruals": "Начисления",
+      "schedule": "Расписание",
+      "learning": "Обучение",
+      "reviews": "Отзывы",
+      "wards": "Подопечные"
+    },
+    "groupStatus": {
+      "draft": "Черновик",
+      "recruiting": "Набор",
+      "active": "Активна",
+      "finished": "Завершена",
+      "cancelled": "Отменена"
+    },
+    "lessonStatus": {
+      "planned": "Запланировано",
+      "held": "Проведено",
+      "cancelled_by_school": "Отменено школой",
+      "cancelled_by_teacher": "Отменено преподавателем"
+    },
+    "attendanceStatus": {
+      "present": "Присутствовал",
+      "late": "Опоздал",
+      "absent": "Отсутствовал",
+      "excused": "Уважительная причина",
+      "makeup_attended": "Отработал"
+    },
+    "makeupStatus": {
+      "booked": "Записан",
+      "attended": "Посетил",
+      "missed": "Пропустил",
+      "cancelled": "Отменён"
+    },
+    "payrollStatus": {
+      "open": "Открыт",
+      "closed": "Закрыт",
+      "paid": "Выплачен"
+    },
+    "accrualStatus": {
+      "accrued": "Начислено",
+      "approved": "Подтверждено",
+      "paid": "Выплачено",
+      "reversed": "Сторнировано"
+    },
+    "accrualSource": {
+      "lesson": "Занятие",
+      "accepted_lead": "Принятый лид",
+      "first_payment": "Первый платёж",
+      "retention": "Удержание",
+      "adjustment": "Корректировка"
+    },
+    "quizStatus": {
+      "draft": "Черновик",
+      "published": "Опубликован",
+      "archived": "В архиве"
+    },
+    "questionType": {
+      "single_choice": "Один вариант",
+      "multiple_choice": "Несколько вариантов",
+      "short_text": "Короткий ответ"
+    },
+    "invoiceStatus": {
+      "unpaid": "Не оплачен",
+      "paid": "Оплачен",
+      "cancelled": "Отменён",
+      "refunded": "Возвращён"
+    },
+    "submissionStatus": {
+      "submitted": "На проверке",
+      "graded": "Оценено"
+    },
+    "subscriptionStatus": {
+      "active": "Активен",
+      "exhausted": "Исчерпан",
+      "expired": "Истёк",
+      "cancelled": "Отменён"
+    },
+    "ledgerType": {
+      "attendance_charge": "Списание за занятие",
+      "refund": "Возврат занятий",
+      "adjustment": "Корректировка"
+    },
+    "materialType": {
+      "text": "Текст",
+      "link": "Ссылка",
+      "file": "Файл"
+    },
+    "leadStatus": {
+      "new": "Новый",
+      "contacted": "Контакт установлен",
+      "trial": "Пробный урок",
+      "accepted": "Принят",
+      "rejected": "Отклонён",
+      "lost": "Потерян"
+    },
+    "leadSource": {
+      "site": "Сайт",
+      "manager": "Менеджер",
+      "referral": "Рекомендация",
+      "other": "Другое"
+    },
+    "moderationStatus": {
+      "pending": "На модерации",
+      "approved": "Одобрено",
+      "rejected": "Отклонено"
+    },
+    "guardianStatus": {
+      "pending": "Ожидает подтверждения",
+      "active": "Активна",
+      "revoked": "Отозвана"
+    },
+    "finance": {
+      "debtsTitle": "Задолженности филиалов",
+      "overdueInvoices": "Просроченных счетов: {count}",
+      "uncharged": "Посещений без списания: {count}",
+      "noDebts": "Задолженностей нет.",
+      "invoicesTitle": "Счета",
+      "student": "Студент",
+      "amount": "Сумма",
+      "paid": "Оплачено: {amount}",
+      "dueAt": "Срок оплаты",
+      "acceptPayment": "Принять оплату",
+      "noInvoices": "Счетов пока нет.",
+      "empty": "Финансовых данных пока нет."
+    },
+    "moderation": {
+      "reviewsTitle": "Отзывы о курсах",
+      "ratingsTitle": "Комментарии к оценкам преподавателей",
+      "empty": "Очередь модерации пуста.",
+      "reasonPlaceholder": "Причина отклонения (обязательна для отклонения)",
+      "approve": "Одобрить",
+      "reject": "Отклонить",
+      "done": "Решение сохранено"
+    },
+    "analytics": {
+      "from": "С даты",
+      "to": "По дату",
+      "refresh": "Показать",
+      "empty": "Нет данных за выбранный период.",
+      "branches": "Филиалы",
+      "groups": "Группы",
+      "students": "Активные студенты",
+      "occupancy": "Заполняемость",
+      "attendance": "Посещаемость",
+      "attendanceMarks": "Отметок: {count}",
+      "leads": "Конверсия лидов",
+      "rating": "Рейтинг преподавателей",
+      "ratingsCount": "Оценок: {count}",
+      "capacity": "Общая вместимость",
+      "revenue": "Выручка",
+      "invoiced": "Выставлено: {amount}",
+      "paidAmount": "Поступило: {amount}",
+      "noData": "Нет данных",
+      "debts": "Долги",
+      "overdue": "Просрочено счетов: {count}"
+    },
+    "calendar": {
+      "from": "С даты",
+      "to": "По дату",
+      "refresh": "Показать",
+      "empty": "Занятий за выбранный период нет.",
+      "cancelReason": "Причина отмены: {reason}",
+      "join": "Перейти к занятию"
+    },
+    "admin": {
+      "users": {
+        "title": "Пользователи",
+        "subtitle": "Управление учётными записями и ролями StudyHub.",
+        "create": "Создать пользователя",
+        "email": "Email",
+        "fullName": "Полное имя",
+        "password": "Пароль",
+        "role": "Роль",
+        "branch": "Филиал доступа",
+        "accessLevel": "Уровень доступа",
+        "remote": "Удалённый сотрудник",
+        "empty": "Пользователей не найдено."
+      },
+      "branches": {
+        "title": "Филиалы",
+        "subtitle": "Создание филиалов, закрытие и повторное открытие.",
+        "create": "Создать филиал",
+        "name": "Название",
+        "city": "Город",
+        "address": "Адрес",
+        "phone": "Телефон",
+        "email": "Email",
+        "timezone": "Часовой пояс",
+        "currency": "Валюта",
+        "isOnline": "Онлайн-площадка",
+        "isPublic": "Публичный филиал",
+        "closeTarget": "Какой филиал закрыть",
+        "closeAt": "Дата и время закрытия",
+        "closeAction": "Закрыть филиал",
+        "closesAtValue": "Закрыт с {date}",
+        "reopen": "Открыть снова",
+        "empty": "Филиалов пока нет.",
+        "publicBadge": "Публичный"
+      },
+      "payroll": {
+        "title": "Ставки и ведомость",
+        "subtitle": "Ставки преподавателей, начисления и выплатные периоды.",
+        "ratesTitle": "Ставки преподавателей",
+        "teacher": "Преподаватель",
+        "course": "Курс",
+        "amountMinor": "Сумма в минорных единицах",
+        "currency": "Валюта",
+        "addRate": "Добавить ставку",
+        "noRates": "У преподавателя пока нет ставок.",
+        "periodsTitle": "Выплатные периоды",
+        "noPeriods": "Выплатных периодов пока нет.",
+        "period": "Период",
+        "branch": "Филиал",
+        "closePeriod": "Закрыть период",
+        "accrualsTitle": "Начисления",
+        "noAccruals": "Начислений пока нет.",
+        "recipient": "Получатель",
+        "source": "Источник",
+        "amount": "Сумма",
+        "noTeachers": "Нет преподавателей для настройки ставок."
+      },
+      "finance": {
+        "title": "Финансы",
+        "subtitle": "Счета и задолженности по филиалам."
+      },
+      "moderation": {
+        "title": "Модерация",
+        "subtitle": "Одобрение и отклонение отзывов и комментариев."
+      },
+      "analytics": {
+        "title": "Аналитика",
+        "subtitle": "Сводные показатели по всем видимым филиалам."
+      }
+    },
+    "director": {
+      "staff": {
+        "title": "Сотрудники филиала",
+        "subtitle": "Создание сотрудников и управление их активностью.",
+        "create": "Создать сотрудника",
+        "empty": "Сотрудников пока нет."
+      },
+      "groups": {
+        "title": "Группы",
+        "subtitle": "Группы филиалов, создание и смена статусов.",
+        "create": "Создать группу",
+        "course": "Курс",
+        "branch": "Филиал",
+        "name": "Название группы",
+        "startDate": "Дата старта",
+        "capacity": "Вместимость",
+        "empty": "Групп пока нет.",
+        "startValue": "старт {date}",
+        "capacityValue": "Вместимость: {capacity}",
+        "moveTo": "Перевести в «{status}»"
+      },
+      "finance": {
+        "title": "Финансы и долги",
+        "subtitle": "Счета, оплаты и задолженности видимых филиалов."
+      }
+    },
+    "head": {
+      "groups": {
+        "title": "Занятия групп",
+        "subtitle": "Переносы, отмена, онлайн-ссылки и отметки посещаемости."
+      },
+      "makeups": {
+        "title": "Отработки",
+        "subtitle": "Очередь отработок по группам завуча.",
+        "empty": "Очередь отработок пуста.",
+        "student": "Студент"
+      },
+      "teachers": {
+        "title": "Преподаватели",
+        "subtitle": "Публикация и скрытие профилей преподавателей своих групп.",
+        "empty": "Профилей преподавателей пока нет.",
+        "published": "Опубликован",
+        "hidden": "Скрыт",
+        "publish": "Опубликовать",
+        "unpublish": "Скрыть"
+      }
+    },
+    "lessons": {
+      "noGroups": "Нет доступных групп.",
+      "group": "Группа",
+      "empty": "У группы пока нет занятий.",
+      "markHeld": "Провести занятие",
+      "attendance": "Посещаемость",
+      "meetingUrl": "Онлайн-ссылка",
+      "publishLink": "Опубликовать ссылку",
+      "manageTitle": "Перенос и отмена занятия",
+      "newTime": "Новое время",
+      "reason": "Причина",
+      "reschedule": "Перенести",
+      "cancelReason": "Причина отмены",
+      "cancelLesson": "Отменить занятие",
+      "attendanceTitle": "Отметки посещаемости",
+      "noStudents": "В группе нет активных студентов.",
+      "meetingPlaceholder": "https://..."
+    },
+    "teacher": {
+      "lessons": {
+        "title": "Мои занятия",
+        "subtitle": "Занятия групп, онлайн-ссылки и отметки посещаемости."
+      },
+      "assignments": {
+        "title": "Задания",
+        "subtitle": "Создание заданий и проверка сдач студентов.",
+        "createTitle": "Новое задание",
+        "name": "Название",
+        "dueAt": "Срок сдачи",
+        "maxScore": "Максимальный балл",
+        "description": "Описание",
+        "allowLate": "Разрешить позднюю сдачу",
+        "dueValue": "до {date}",
+        "scoreValue": "макс. {score}",
+        "submissions": "Сдачи",
+        "submissionsTitle": "Сдачи студентов",
+        "empty": "Заданий пока нет.",
+        "score": "Балл",
+        "feedback": "Комментарий",
+        "grade": "Оценить",
+        "noSubmissions": "Сдач по заданию пока нет."
+      },
+      "quizzes": {
+        "title": "Тесты",
+        "subtitle": "Создание тестов, вопросы и публикация для студентов.",
+        "createTitle": "Новый тест",
+        "name": "Название",
+        "maxAttempts": "Максимум попыток",
+        "passingScore": "Проходной балл (%)",
+        "open": "Открыть",
+        "empty": "Тестов пока нет.",
+        "publish": "Опубликовать",
+        "addQuestion": "Добавить вопрос",
+        "questionType": "Тип вопроса",
+        "points": "Баллы",
+        "questionText": "Текст вопроса",
+        "options": "Варианты через запятую",
+        "correctAnswer": "Правильный ответ (несколько — через запятую)",
+        "params": "Попыток: {attempts} · проходной {passing}%",
+        "pointsValue": "{points} балл(ов)"
+      },
+      "profile": {
+        "title": "Мой профиль",
+        "subtitle": "Публичные данные преподавателя в каталоге.",
+        "displayName": "Отображаемое имя",
+        "bio": "Биография",
+        "publicationNote": "Публикацией профиля управляет завуч, директор или администратор."
+      },
+      "analytics": {
+        "title": "Мои агрегаты",
+        "subtitle": "Нагрузка, посещаемость, начисления и рейтинг за период.",
+        "lessons": "Проведено занятий",
+        "hours": "Учебных часов",
+        "groups": "Активных групп",
+        "attendance": "Посещаемость",
+        "rating": "Средняя оценка",
+        "ratingsCount": "Оценок: {count}",
+        "accruals": "Начисления"
+      }
+    },
+    "manager": {
+      "leads": {
+        "title": "Лиды",
+        "subtitle": "Назначенные лиды, статусы воронки и комментарии.",
+        "create": "Создать лид",
+        "name": "Имя",
+        "phone": "Телефон",
+        "email": "Email",
+        "course": "Курс",
+        "branch": "Филиал",
+        "comment": "Комментарий",
+        "status": "Статус",
+        "empty": "Лидов пока нет."
+      },
+      "moderation": {
+        "title": "Модерация",
+        "subtitle": "Отзывы и комментарии, ожидающие решения."
+      },
+      "accruals": {
+        "title": "Мои начисления",
+        "subtitle": "Фикс, проценты и бонусы по вашим лидам.",
+        "date": "Дата",
+        "source": "Источник",
+        "amount": "Сумма",
+        "empty": "Начислений пока нет."
+      }
+    },
+    "student": {
+      "schedule": {
+        "title": "Расписание",
+        "subtitle": "Ваши занятия, онлайн-ссылки и статусы."
+      },
+      "learning": {
+        "title": "Обучение",
+        "subtitle": "Материалы, задания и тесты вашей группы.",
+        "noGroups": "У вас пока нет активных групп с занятиями.",
+        "materials": "Материалы",
+        "noMaterials": "Материалов пока нет.",
+        "download": "Скачать: {name}",
+        "assignments": "Задания",
+        "noAssignments": "Заданий пока нет.",
+        "submitted": "Сдача отправлена",
+        "mySubmission": "Моя сдача",
+        "score": "{score} из {max}",
+        "answer": "Ответ",
+        "submitAssignment": "Отправить ответ",
+        "quizzes": "Тесты",
+        "noQuizzes": "Опубликованных тестов пока нет.",
+        "startQuiz": "Начать тест",
+        "attemptTitle": "Попытка №{number}",
+        "attemptUntil": "Действует до {date}",
+        "finishQuiz": "Завершить тест",
+        "quizResult": "Результат: {percent}% — {passed}",
+        "passed": "зачтено",
+        "failed": "не зачтено"
+      },
+      "finance": {
+        "title": "Абонемент и счета",
+        "subtitle": "Баланс занятий, история списаний и счета.",
+        "subscriptions": "Абонементы",
+        "remaining": "Осталось занятий: {remaining}",
+        "used": "Использовано {used} из {total}",
+        "validUntil": "Действует до {date}",
+        "invoices": "Счета",
+        "ledger": "Журнал списаний",
+        "empty": "Абонементов и счетов пока нет."
+      },
+      "reviews": {
+        "title": "Отзывы и оценки",
+        "subtitle": "Отзывы о курсах и оценки преподавателей.",
+        "noCourses": "Нет доступных курсов для отзыва.",
+        "courseReviews": "Отзыв о курсе",
+        "course": "Курс",
+        "rating": "Оценка",
+        "text": "Текст отзыва",
+        "sendReview": "Отправить отзыв",
+        "noReviews": "Вы ещё не оставляли отзывов о курсе.",
+        "reviewCreated": "Отзыв отправлен на модерацию",
+        "teacherRating": "Оценка преподавателя",
+        "teacherId": "UUID преподавателя",
+        "loadTeacher": "Загрузить оценку",
+        "average": "Средняя: {value}",
+        "count": "Оценок: {count}",
+        "comment": "Комментарий",
+        "ratingSaved": "Оценка сохранена"
+      }
+    },
+    "parent": {
+      "wards": {
+        "title": "Подопечные",
+        "subtitle": "Подтверждённые связи со студентами и запросы на связь.",
+        "email": "Email студента",
+        "add": "Запросить связь",
+        "empty": "Подопечных пока нет.",
+        "confirmedAt": "подтверждено {date}",
+        "revoke": "Отозвать связь",
+        "requestSent": "Запрос связи отправлен студенту"
+      },
+      "schedule": {
+        "title": "Расписание подопечных",
+        "subtitle": "Занятия студентов с активной связью."
+      },
+      "finance": {
+        "title": "Финансы подопечных",
+        "subtitle": "Абонементы, списания и счета подтверждённых подопечных.",
+        "noWards": "Нет подопечных с активной связью."
+      }
+    }
   }
 }

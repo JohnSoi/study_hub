@@ -4,6 +4,12 @@
 
 from typing import TYPE_CHECKING, Any
 
+from .guardian_services import (
+    confirm_guardian_link,
+    create_guardian_link,
+    list_guardian_links,
+    revoke_guardian_link,
+)
 from .models import Group, GroupScheduleSlot, GroupStudent, GroupTeacher, GuardianLink
 from .schemas import (
     AcademicHeadUpdateRequest,
@@ -21,6 +27,8 @@ from .schemas import (
     GroupTeacherResponse,
     GroupTransferRequest,
     GroupUpdateRequest,
+    GuardianLinkCreateRequest,
+    GuardianLinkResponse,
     PublicGroupTeacherRef,
     PublicRecruitingGroupRef,
     PublicScheduleSlotRef,
@@ -67,13 +75,19 @@ if TYPE_CHECKING:
     from fastapi import APIRouter
 
     groups_router: APIRouter
+    guardians_router: APIRouter
 
 
 def __getattr__(name: str) -> Any:
-    """Лениво импортирует роутер, чтобы не тянуть FastAPI при импорте моделей."""
+    """Лениво импортирует роутеры, чтобы не тянуть FastAPI при импорте моделей."""
 
     if name == "groups_router":
         from .api import router
+
+        return router
+
+    if name == "guardians_router":
+        from .guardian_api import router
 
         return router
 
@@ -103,6 +117,8 @@ __all__ = [
     "GroupTransferRequest",
     "GroupUpdateRequest",
     "GuardianLink",
+    "GuardianLinkCreateRequest",
+    "GuardianLinkResponse",
     "GuardianLinkStatus",
     "PublicGroupTeacherRef",
     "PublicRecruitingGroupRef",
@@ -112,8 +128,10 @@ __all__ = [
     "build_group_response",
     "build_schedule_slot_response",
     "change_group_status",
+    "confirm_guardian_link",
     "count_active_group_students",
     "create_group",
+    "create_guardian_link",
     "drop_student_from_group",
     "enroll_student_in_group",
     "ensure_group_can_be_public",
@@ -132,11 +150,14 @@ __all__ = [
     "get_visible_group",
     "group_teacher_is_active",
     "groups_router",
+    "guardians_router",
     "list_group_students",
     "list_groups_for_actor",
+    "list_guardian_links",
     "list_public_group_teacher_refs",
     "list_public_recruiting_groups",
     "replace_schedule_slots",
+    "revoke_guardian_link",
     "set_group_academic_head",
     "transfer_student_between_groups",
     "unassign_group_teacher",

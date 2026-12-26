@@ -227,6 +227,527 @@
     "invalid_lead_name": "Please enter your name.",
     "course_record_required": "Only students enrolled in the course can leave a review.",
     "internal_error": "Internal server error. Please try again later.",
-    "service_unavailable": "The service is temporarily unavailable. Please try again later."
+    "service_unavailable": "The service is temporarily unavailable. Please try again later.",
+    "moderation_reason_required": "Please provide a rejection reason.",
+    "guardian_link_exists": "A link with this student already exists or is pending confirmation.",
+    "guardian_link_not_pending": "The link is already confirmed or revoked.",
+    "already_graded": "The submission has already been graded.",
+    "deadline_passed": "The submission deadline has passed.",
+    "quiz_not_available": "The quiz is not available right now.",
+    "attempt_limit_reached": "The attempt limit has been reached.",
+    "attempt_expired": "The attempt time has expired.",
+    "attempt_already_completed": "The attempt has already been completed."
+  },
+  "cabinet": {
+    "title": "Account",
+    "welcome": "Hello, {name}!",
+    "navigation": "Cabinet sections",
+    "common": {
+      "actions": "Actions",
+      "active": "Active",
+      "inactive": "Inactive",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "create": "Create",
+      "created": "Created",
+      "updated": "Saved",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "status": "Status",
+      "open": "Open",
+      "closed": "Closed",
+      "manage": "Manage",
+      "view": "View",
+      "noBranch": "No branch",
+      "noCourse": "No course",
+      "search": "Search",
+      "searchPlaceholder": "Name or email",
+      "searchAction": "Find"
+    },
+    "nav": {
+      "users": "Users",
+      "branches": "Branches",
+      "payroll": "Rates and payroll",
+      "finance": "Finances",
+      "moderation": "Moderation",
+      "analytics": "Analytics",
+      "staff": "Staff",
+      "groups": "Groups",
+      "lessons": "Lessons",
+      "makeups": "Makeups",
+      "teachers": "Teachers",
+      "assignments": "Assignments",
+      "quizzes": "Quizzes",
+      "profile": "Profile",
+      "leads": "Leads",
+      "accruals": "Accruals",
+      "schedule": "Schedule",
+      "learning": "Learning",
+      "reviews": "Reviews",
+      "wards": "Wards"
+    },
+    "groupStatus": {
+      "draft": "Draft",
+      "recruiting": "Recruiting",
+      "active": "Active",
+      "finished": "Finished",
+      "cancelled": "Cancelled"
+    },
+    "lessonStatus": {
+      "planned": "Planned",
+      "held": "Held",
+      "cancelled_by_school": "Cancelled by school",
+      "cancelled_by_teacher": "Cancelled by teacher"
+    },
+    "attendanceStatus": {
+      "present": "Present",
+      "late": "Late",
+      "absent": "Absent",
+      "excused": "Excused",
+      "makeup_attended": "Makeup attended"
+    },
+    "makeupStatus": {
+      "booked": "Booked",
+      "attended": "Attended",
+      "missed": "Missed",
+      "cancelled": "Cancelled"
+    },
+    "payrollStatus": {
+      "open": "Open",
+      "closed": "Closed",
+      "paid": "Paid"
+    },
+    "accrualStatus": {
+      "accrued": "Accrued",
+      "approved": "Approved",
+      "paid": "Paid",
+      "reversed": "Reversed"
+    },
+    "accrualSource": {
+      "lesson": "Lesson",
+      "accepted_lead": "Accepted lead",
+      "first_payment": "First payment",
+      "retention": "Retention",
+      "adjustment": "Adjustment"
+    },
+    "quizStatus": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "questionType": {
+      "single_choice": "Single choice",
+      "multiple_choice": "Multiple choice",
+      "short_text": "Short answer"
+    },
+    "invoiceStatus": {
+      "unpaid": "Unpaid",
+      "paid": "Paid",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded"
+    },
+    "submissionStatus": {
+      "submitted": "Submitted",
+      "graded": "Graded"
+    },
+    "subscriptionStatus": {
+      "active": "Active",
+      "exhausted": "Exhausted",
+      "expired": "Expired",
+      "cancelled": "Cancelled"
+    },
+    "ledgerType": {
+      "attendance_charge": "Lesson charge",
+      "refund": "Lesson refund",
+      "adjustment": "Adjustment"
+    },
+    "materialType": {
+      "text": "Text",
+      "link": "Link",
+      "file": "File"
+    },
+    "leadStatus": {
+      "new": "New",
+      "contacted": "Contacted",
+      "trial": "Trial lesson",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "lost": "Lost"
+    },
+    "leadSource": {
+      "site": "Website",
+      "manager": "Manager",
+      "referral": "Referral",
+      "other": "Other"
+    },
+    "moderationStatus": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "guardianStatus": {
+      "pending": "Pending confirmation",
+      "active": "Active",
+      "revoked": "Revoked"
+    },
+    "finance": {
+      "debtsTitle": "Branch debts",
+      "overdueInvoices": "Overdue invoices: {count}",
+      "uncharged": "Uncharged attendances: {count}",
+      "noDebts": "No debts.",
+      "invoicesTitle": "Invoices",
+      "student": "Student",
+      "amount": "Amount",
+      "paid": "Paid: {amount}",
+      "dueAt": "Due date",
+      "acceptPayment": "Accept payment",
+      "noInvoices": "No invoices yet.",
+      "empty": "No financial data yet."
+    },
+    "moderation": {
+      "reviewsTitle": "Course reviews",
+      "ratingsTitle": "Teacher rating comments",
+      "empty": "The moderation queue is empty.",
+      "reasonPlaceholder": "Rejection reason (required for reject)",
+      "approve": "Approve",
+      "reject": "Reject",
+      "done": "Decision saved"
+    },
+    "analytics": {
+      "from": "From",
+      "to": "To",
+      "refresh": "Show",
+      "empty": "No data for the selected period.",
+      "branches": "Branches",
+      "groups": "Groups",
+      "students": "Active students",
+      "occupancy": "Occupancy",
+      "attendance": "Attendance",
+      "attendanceMarks": "Marks: {count}",
+      "leads": "Lead conversion",
+      "rating": "Teacher rating",
+      "ratingsCount": "Ratings: {count}",
+      "capacity": "Total capacity",
+      "revenue": "Revenue",
+      "invoiced": "Invoiced: {amount}",
+      "paidAmount": "Received: {amount}",
+      "noData": "No data",
+      "debts": "Debts",
+      "overdue": "Overdue invoices: {count}"
+    },
+    "calendar": {
+      "from": "From",
+      "to": "To",
+      "refresh": "Show",
+      "empty": "No lessons for the selected period.",
+      "cancelReason": "Cancellation reason: {reason}",
+      "join": "Join lesson"
+    },
+    "admin": {
+      "users": {
+        "title": "Users",
+        "subtitle": "Manage StudyHub accounts and roles.",
+        "create": "Create user",
+        "email": "Email",
+        "fullName": "Full name",
+        "password": "Password",
+        "role": "Role",
+        "branch": "Access branch",
+        "accessLevel": "Access level",
+        "remote": "Remote employee",
+        "empty": "No users found."
+      },
+      "branches": {
+        "title": "Branches",
+        "subtitle": "Create branches, close and reopen them.",
+        "create": "Create branch",
+        "name": "Name",
+        "city": "City",
+        "address": "Address",
+        "phone": "Phone",
+        "email": "Email",
+        "timezone": "Time zone",
+        "currency": "Currency",
+        "isOnline": "Online campus",
+        "isPublic": "Public branch",
+        "closeTarget": "Branch to close",
+        "closeAt": "Closing date and time",
+        "closeAction": "Close branch",
+        "closesAtValue": "Closed since {date}",
+        "reopen": "Reopen",
+        "empty": "No branches yet.",
+        "publicBadge": "Public"
+      },
+      "payroll": {
+        "title": "Rates and payroll",
+        "subtitle": "Teacher rates, accruals and payroll periods.",
+        "ratesTitle": "Teacher rates",
+        "teacher": "Teacher",
+        "course": "Course",
+        "amountMinor": "Amount in minor units",
+        "currency": "Currency",
+        "addRate": "Add rate",
+        "noRates": "This teacher has no rates yet.",
+        "periodsTitle": "Payroll periods",
+        "noPeriods": "No payroll periods yet.",
+        "period": "Period",
+        "branch": "Branch",
+        "closePeriod": "Close period",
+        "accrualsTitle": "Accruals",
+        "noAccruals": "No accruals yet.",
+        "recipient": "Recipient",
+        "source": "Source",
+        "amount": "Amount",
+        "noTeachers": "No teachers available to configure rates."
+      },
+      "finance": {
+        "title": "Finances",
+        "subtitle": "Invoices and debts across branches."
+      },
+      "moderation": {
+        "title": "Moderation",
+        "subtitle": "Approve and reject reviews and comments."
+      },
+      "analytics": {
+        "title": "Analytics",
+        "subtitle": "Overview metrics for all visible branches."
+      }
+    },
+    "director": {
+      "staff": {
+        "title": "Branch staff",
+        "subtitle": "Create employees and manage their activity.",
+        "create": "Create employee",
+        "empty": "No employees yet."
+      },
+      "groups": {
+        "title": "Groups",
+        "subtitle": "Branch groups, creation and status changes.",
+        "create": "Create group",
+        "course": "Course",
+        "branch": "Branch",
+        "name": "Group title",
+        "startDate": "Start date",
+        "capacity": "Capacity",
+        "empty": "No groups yet.",
+        "startValue": "starts {date}",
+        "capacityValue": "Capacity: {capacity}",
+        "moveTo": "Move to “{status}”"
+      },
+      "finance": {
+        "title": "Finances and debts",
+        "subtitle": "Invoices, payments and debts of visible branches."
+      }
+    },
+    "head": {
+      "groups": {
+        "title": "Group lessons",
+        "subtitle": "Reschedules, cancellations, online links and attendance."
+      },
+      "makeups": {
+        "title": "Makeups",
+        "subtitle": "Makeup queue for the academic head's groups.",
+        "empty": "The makeup queue is empty.",
+        "student": "Student"
+      },
+      "teachers": {
+        "title": "Teachers",
+        "subtitle": "Publish and hide teacher profiles of your groups.",
+        "empty": "No teacher profiles yet.",
+        "published": "Published",
+        "hidden": "Hidden",
+        "publish": "Publish",
+        "unpublish": "Hide"
+      }
+    },
+    "lessons": {
+      "noGroups": "No available groups.",
+      "group": "Group",
+      "empty": "This group has no lessons yet.",
+      "markHeld": "Mark held",
+      "attendance": "Attendance",
+      "meetingUrl": "Online link",
+      "publishLink": "Publish link",
+      "manageTitle": "Reschedule and cancel lesson",
+      "newTime": "New time",
+      "reason": "Reason",
+      "reschedule": "Reschedule",
+      "cancelReason": "Cancellation reason",
+      "cancelLesson": "Cancel lesson",
+      "attendanceTitle": "Attendance marks",
+      "noStudents": "No active students in the group.",
+      "meetingPlaceholder": "https://..."
+    },
+    "teacher": {
+      "lessons": {
+        "title": "My lessons",
+        "subtitle": "Group lessons, online links and attendance marks."
+      },
+      "assignments": {
+        "title": "Assignments",
+        "subtitle": "Create assignments and grade submissions.",
+        "createTitle": "New assignment",
+        "name": "Title",
+        "dueAt": "Due date",
+        "maxScore": "Max score",
+        "description": "Description",
+        "allowLate": "Allow late submissions",
+        "dueValue": "due {date}",
+        "scoreValue": "max {score}",
+        "submissions": "Submissions",
+        "submissionsTitle": "Student submissions",
+        "empty": "No assignments yet.",
+        "score": "Score",
+        "feedback": "Feedback",
+        "grade": "Grade",
+        "noSubmissions": "No submissions for this assignment yet."
+      },
+      "quizzes": {
+        "title": "Quizzes",
+        "subtitle": "Create quizzes, add questions and publish them.",
+        "createTitle": "New quiz",
+        "name": "Title",
+        "maxAttempts": "Max attempts",
+        "passingScore": "Passing score (%)",
+        "open": "Open",
+        "empty": "No quizzes yet.",
+        "publish": "Publish",
+        "addQuestion": "Add question",
+        "questionType": "Question type",
+        "points": "Points",
+        "questionText": "Question text",
+        "options": "Options separated by commas",
+        "correctAnswer": "Correct answer (multiple separated by commas)",
+        "params": "Attempts: {attempts} · passing {passing}%",
+        "pointsValue": "{points} point(s)"
+      },
+      "profile": {
+        "title": "My profile",
+        "subtitle": "Public teacher information in the catalog.",
+        "displayName": "Display name",
+        "bio": "Bio",
+        "publicationNote": "Profile publication is managed by the academic head, director or administrator."
+      },
+      "analytics": {
+        "title": "My metrics",
+        "subtitle": "Workload, attendance, accruals and rating for the period.",
+        "lessons": "Lessons held",
+        "hours": "Teaching hours",
+        "groups": "Active groups",
+        "attendance": "Attendance",
+        "rating": "Average rating",
+        "ratingsCount": "Ratings: {count}",
+        "accruals": "Accruals"
+      }
+    },
+    "manager": {
+      "leads": {
+        "title": "Leads",
+        "subtitle": "Assigned leads, funnel statuses and comments.",
+        "create": "Create lead",
+        "name": "Name",
+        "phone": "Phone",
+        "email": "Email",
+        "course": "Course",
+        "branch": "Branch",
+        "comment": "Comment",
+        "status": "Status",
+        "empty": "No leads yet."
+      },
+      "moderation": {
+        "title": "Moderation",
+        "subtitle": "Reviews and comments awaiting a decision."
+      },
+      "accruals": {
+        "title": "My accruals",
+        "subtitle": "Fixed fees, percentages and bonuses for your leads.",
+        "date": "Date",
+        "source": "Source",
+        "amount": "Amount",
+        "empty": "No accruals yet."
+      }
+    },
+    "student": {
+      "schedule": {
+        "title": "Schedule",
+        "subtitle": "Your lessons, online links and statuses."
+      },
+      "learning": {
+        "title": "Learning",
+        "subtitle": "Materials, assignments and quizzes for your group.",
+        "noGroups": "You have no active groups with lessons yet.",
+        "materials": "Materials",
+        "noMaterials": "No materials yet.",
+        "download": "Download: {name}",
+        "assignments": "Assignments",
+        "noAssignments": "No assignments yet.",
+        "submitted": "Submission sent",
+        "mySubmission": "My submission",
+        "score": "{score} out of {max}",
+        "answer": "Answer",
+        "submitAssignment": "Submit answer",
+        "quizzes": "Quizzes",
+        "noQuizzes": "No published quizzes yet.",
+        "startQuiz": "Start quiz",
+        "attemptTitle": "Attempt #{number}",
+        "attemptUntil": "Valid until {date}",
+        "finishQuiz": "Finish quiz",
+        "quizResult": "Result: {percent}% — {passed}",
+        "passed": "passed",
+        "failed": "not passed"
+      },
+      "finance": {
+        "title": "Subscription and invoices",
+        "subtitle": "Lesson balance, charge history and invoices.",
+        "subscriptions": "Subscriptions",
+        "remaining": "Lessons remaining: {remaining}",
+        "used": "Used {used} of {total}",
+        "validUntil": "Valid until {date}",
+        "invoices": "Invoices",
+        "ledger": "Charge ledger",
+        "empty": "No subscriptions or invoices yet."
+      },
+      "reviews": {
+        "title": "Reviews and ratings",
+        "subtitle": "Course reviews and teacher ratings.",
+        "noCourses": "No courses available for a review.",
+        "courseReviews": "Course review",
+        "course": "Course",
+        "rating": "Rating",
+        "text": "Review text",
+        "sendReview": "Send review",
+        "noReviews": "You have not left any course reviews yet.",
+        "reviewCreated": "Review sent for moderation",
+        "teacherRating": "Teacher rating",
+        "teacherId": "Teacher UUID",
+        "loadTeacher": "Load rating",
+        "average": "Average: {value}",
+        "count": "Ratings: {count}",
+        "comment": "Comment",
+        "ratingSaved": "Rating saved"
+      }
+    },
+    "parent": {
+      "wards": {
+        "title": "Wards",
+        "subtitle": "Confirmed links with students and link requests.",
+        "email": "Student email",
+        "add": "Request link",
+        "empty": "No wards yet.",
+        "confirmedAt": "confirmed {date}",
+        "revoke": "Revoke link",
+        "requestSent": "Link request sent to the student"
+      },
+      "schedule": {
+        "title": "Wards schedule",
+        "subtitle": "Lessons of students with an active link."
+      },
+      "finance": {
+        "title": "Wards finances",
+        "subtitle": "Subscriptions, charges and invoices of confirmed wards.",
+        "noWards": "No wards with an active link."
+      }
+    }
   }
 }
